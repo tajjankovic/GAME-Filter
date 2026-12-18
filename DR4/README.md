@@ -43,6 +43,32 @@ Audit the prepared measurements and catalogue prediction with `--mode validate`,
   --workers 1 --worker-memory-mib 4096 --max-output-bytes 1073741824
 ```
 
-The baseline uses CPU, one initial optimization and up to 30 additional starts. `results.csv` records one row per source, including the selected parameters, fit statistics, status and elapsed time. The baseline also records each start in `diagnostics/attempts.parquet`. The run manifest records the configuration, input identity, software versions and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
+The baseline uses CPU, one initial optimization and up to 30 additional starts. The run manifest records the configuration, input identity, software versions and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
+
+## Outputs
+
+`results.csv` records one row per source. It includes the selected fit parameters, initial and final MUWE, the selected fit's L2 gradient norm, status, elapsed time (`elapsed_seconds`) and bound flags (`boundary_flags`). A direct call to `fit_source` returns the same source summary in its result dictionary. For in-memory fits, pass one exact integer `transit_ids` value per retained CCD in the `Observation`. The Parquet reader supplies these values from `transitId`. The summary is available even when full restart diagnostics are disabled.
+
+| Column | Meaning |
+| --- | --- |
+| `n_ccd` | Number of CCD measurements used in the fit. |
+| `n_transits_used` | Number of distinct `transitId` values among those CCDs. This field is blank for inputs without complete integer transit IDs. |
+| `attempts`, `restarts` | Optimizer calls and calls after the first fit. Attempt 0 is the unoptimized starting model and is excluded from both counts. |
+| `iterations` | Solver iteration count for the selected attempt. It is zero when attempt 0 is selected and blank if the selected attempt has no available iteration count. |
+| `selected_start` | Starting vector for the selected fit, as a list in memory and a JSON array in CSV. It contains the original starting vector when attempt 0 is selected. |
+
+`selected_start` uses the fitter's parameter order and units, also recorded in `identity.attempt_parameter_order`.
+
+- `ra_deg`, `dec_deg` in affine-equivalent degrees relative to the tangent-plane basis.
+- `u0` in Einstein-radius units (dimensionless).
+- `t0_jyear_tcb` in TCB Julian years.
+- `tE_year` in Julian years.
+- `piEN`, `piEE` (dimensionless).
+- `pmra`, `pmdec` in mas per Julian year, with `pmra` including the cosine of declination.
+- `parallax_mas`, `thetaE_mas` in mas.
+
+The main fitted `t0` is in TCB JD minus 2450000, and the main fitted `tE` is in days. New single-source CSVs use the current header, and appending to an older single-source CSV preserves its original columns.
+
+For skipped sources or failures with no fit result, the fit summary fields are blank. With restart diagnostics enabled, `diagnostics/attempts.parquet` records the individual starts, fitted vectors and diagnostics in a separate table.
 
 [Gaia DR4 epoch astrometry data model](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_astrometry/ssec_dm_epoch_astrometry.html)

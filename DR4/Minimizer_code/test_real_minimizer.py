@@ -137,13 +137,18 @@ class LoaderTests(unittest.TestCase):
         baseline=(east0+3*dt)*np.sin(angle)+(north0-dt)*np.cos(angle)-.2*al
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);path=root/'gaia_lpc_99.parquet'
-            table=pa.table({'sourceId':[data.source_id]*len(ns),'elapsedNanoSecs':ns,'obs_time_bary_corr':corr,
+            transit_ids = 2**53 + 1 + np.arange(len(ns)) // 4
+            table=pa.table({'sourceId':[data.source_id]*len(ns),'transitId':transit_ids,
+                            'elapsedNanoSecs':ns,'obs_time_bary_corr':corr,
                             'theta':data.phi_obs,'varpiFactorAl':al,'varpiFactorAc':ac,'w':data.w,
                             'wError':data.error,'w_5p':baseline,'wDiff':data.w-baseline})
             table=table.replace_schema_metadata({b'game_dataset':b'{"time_scale":"TCB","time_origin_jd":2455197.5,"angle_unit":"deg","position_unit":"mas"}'})
             pq.write_table(table,path)
             params={data.source_id+1:dict(data.params,parallax=90),data.source_id:data.params.copy()}
             loaded=m.read_observations(path,params)
+            np.testing.assert_array_equal(loaded.transit_ids, transit_ids)
+            pq.write_table(table.drop(['transitId']), path)
+            self.assertIsNone(m.read_observations(path, params).transit_ids)
             np.testing.assert_allclose(loaded.t_obs,dt+data.params['refEpoch'],atol=1e-13)
             self.assertEqual(loaded.catalogue_x[9],-.2)
             self.assertLess(m.validate_observations(loaded),1e-7)
@@ -154,6 +159,18 @@ class LoaderTests(unittest.TestCase):
 
 
 class RetryTests(unittest.TestCase):
+    def test_direct_fit_returns_selected_start_and_counts_input_transits(self):
+        data = synthetic()
+        data.transit_ids = 2**53 + 1 + np.arange(len(data.w)) // 4
+        row, detail, _ = m.fit_source(data, m.Settings(max_retries=0, maxiter=2))
+        self.assertEqual(row['n_transits_used'], 25)
+        self.assertEqual(row['restarts'], 0)
+        selected = row['selected_attempt']
+        expected_iterations = detail['attempts'][selected - 1]['iterations'] if selected else 0
+        self.assertEqual(row['iterations'], expected_iterations)
+        self.assertIsInstance(row['selected_start'], list)
+        np.testing.assert_array_equal(row['selected_start'], detail['planned_starts'][0])
+
     def test_failed_retries_keep_finite_initial_model_and_obey_limit(self):
         data=synthetic();x=data.catalogue_x.copy();bounds=m.make_bounds(data);calls=[]
         class Failed:

@@ -21,7 +21,7 @@ import time
 import zlib
 
 from pilot_config import load_config
-from result_schema import RESULT_COLUMNS
+from result_schema import RESULT_COLUMNS, csv_result
 
 ROOT = Path(__file__).resolve().parent
 MIB = 1024**2
@@ -201,7 +201,7 @@ def export(db, output, policy, mode, budget):
             for sid, raw in db.execute('SELECT source_id, payload FROM results ORDER BY source_id'):
                 payload = json.loads(zlib.decompress(raw) if isinstance(raw, bytes) else raw)
                 result = payload['result']
-                writer.writerow(dict(result, run_id=output.name, sourceId=sid))
+                writer.writerow(dict(csv_result(result), run_id=output.name, sourceId=sid))
                 counts[result['status']] += 1
                 peak = max(peak, payload.get('peak_worker_rss_bytes', 0))
                 worker_seconds += payload.get('worker_seconds', 0.)
