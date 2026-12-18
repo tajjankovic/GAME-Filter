@@ -1,0 +1,10 @@
+numpy>=1.24,<2
+scipy>=1.10,<1.13
+pyarrow==14.0.2
+astropy>=5,<7
+scikit-learn>=1.2
+jax==0.4.25
+jaxlib==0.4.25
+jaxopt==0.8.3
+astromet==1.1.5
+jaxtromet @ git+https://github.com/maja-jablonska/jaxtromet.py.git@e6fde5a663265c34539e1ebeee804595c4d5511f

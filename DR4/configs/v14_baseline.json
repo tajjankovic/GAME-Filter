@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "purpose": "baseline",
+  "record_attempts": true,
+  "backend": "cpu",
+  "bounds": {
+    "ra_deg": [null, null], "dec_deg": [null, null],
+    "u0": [-50.0, 50.0], "u0_min_abs": 0.005,
+    "t0_padding_years": 1.5, "tE_days": [1.0, 3000.0],
+    "piEN": [-100.0, 100.0], "piEE": [-100.0, 100.0],
+    "pmra": [null, null], "pmdec": [null, null],
+    "parallax_mas": [null, null], "thetaE_mas": [0.0, null]
+  },
+  "starts": {
+    "scheme": "v14_stratified",
+    "max_retries": 30,
+    "seed_offset": 0,
+    "initial": {"u0": 0.001, "piEN": 0.001, "piEE": 0.001},
+    "axes": {"u0": [-50.0, 50.0, 10], "piEN": [-100.0, 100.0, 5], "piEE": [-100.0, 100.0, 5]},
+    "gaussian": {"bins": 50, "max_attempts": 100, "sigma_threshold": 1.0}
+  },
+  "solver": {"maxiter": 5000, "tol": 1e-10, "options": {}},
+  "stopping": {
+    "mode": "legacy", "muwe_below": 1.1, "projected_gtol": 1e-5,
+    "require_both_signs": false, "patience": 3, "min_improvement": 0.0
+  }
+}
