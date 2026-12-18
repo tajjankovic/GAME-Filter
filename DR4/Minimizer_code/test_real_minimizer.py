@@ -137,13 +137,18 @@ class LoaderTests(unittest.TestCase):
         baseline=(east0+3*dt)*np.sin(angle)+(north0-dt)*np.cos(angle)-.2*al
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);path=root/'gaia_lpc_99.parquet'
-            table=pa.table({'sourceId':[data.source_id]*len(ns),'elapsedNanoSecs':ns,'obs_time_bary_corr':corr,
+            transit_ids = 2**53 + 1 + np.arange(len(ns)) // 4
+            table=pa.table({'sourceId':[data.source_id]*len(ns),'transitId':transit_ids,
+                            'elapsedNanoSecs':ns,'obs_time_bary_corr':corr,
                             'theta':data.phi_obs,'varpiFactorAl':al,'varpiFactorAc':ac,'w':data.w,
                             'wError':data.error,'w_5p':baseline,'wDiff':data.w-baseline})
             table=table.replace_schema_metadata({b'game_dataset':b'{"time_scale":"TCB","time_origin_jd":2455197.5,"angle_unit":"deg","position_unit":"mas"}'})
             pq.write_table(table,path)
             params={data.source_id+1:dict(data.params,parallax=90),data.source_id:data.params.copy()}
             loaded=m.read_observations(path,params)
+            self.assertEqual(loaded.n_transits_used, (len(ns) + 3) // 4)
+            pq.write_table(table.drop(['transitId']), path)
+            self.assertIsNone(m.read_observations(path, params).n_transits_used)
             np.testing.assert_allclose(loaded.t_obs,dt+data.params['refEpoch'],atol=1e-13)
             self.assertEqual(loaded.catalogue_x[9],-.2)
             self.assertLess(m.validate_observations(loaded),1e-7)

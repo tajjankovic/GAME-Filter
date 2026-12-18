@@ -45,6 +45,20 @@ Audit the prepared measurements and catalogue prediction with `--mode validate`,
   --workers 1 --worker-memory-mib 4096 --max-output-bytes 1073741824
 ```
 
-The baseline uses CPU, one initial optimization and up to 30 additional starts. `results.csv` records one row per source, including the selected parameters, fit statistics, status and elapsed time. The baseline also records each start in `diagnostics/attempts.parquet`. The run manifest records the configuration, input identity, software versions and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
+The baseline uses CPU, one initial optimization and up to 30 additional starts. The run manifest records the configuration, input identity, software versions and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
+
+## Outputs
+
+The batch `results.csv` records one row per source. It includes the selected fit parameters, initial and final MUWE, the selected fit's L2 gradient norm, status, elapsed time (`elapsed_seconds`) and bound flags (`boundary_flags`). The source summary includes these fields even when full restart diagnostics are disabled.
+
+| Column | Meaning |
+| --- | --- |
+| `n_ccd` | Number of CCD measurements used in the fit. |
+| `n_transits_used` | Number of distinct `transitId` values among those CCDs. This field is blank for inputs without complete integer transit IDs. |
+| `attempts`, `restarts` | Optimizer calls and calls after the first fit. Attempt 0 is the unoptimized starting model and is excluded from both counts. |
+| `iterations` | Solver iteration count for the selected attempt. It is zero when attempt 0 is selected and blank if the selected attempt has no available iteration count. |
+| `selected_start` | JSON array of 11 starting values for the selected fit, in the order and units given by `identity.attempt_parameter_order` in the run manifest. It contains the original starting vector when attempt 0 is selected. |
+
+For skipped sources or failures with no fit result, the fit summary fields are blank. With restart diagnostics enabled, `diagnostics/attempts.parquet` records the individual starts, fitted vectors and diagnostics in a separate table.
 
 [Gaia DR4 epoch astrometry data model](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_astrometry/ssec_dm_epoch_astrometry.html)

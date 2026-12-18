@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 
 from pilot_config import BASELINE, load_config
 from prepare_public_epochs import exact_id, read_catalogue_csv
-from run_public_filter import export, main
+from run_public_filter import export, fit_summary, main
 
 
 class ConfigTests(unittest.TestCase):
@@ -79,13 +79,16 @@ class FormatTests(unittest.TestCase):
     def test_export_keeps_source_results_and_attempt_trace_separate(self):
         sid = 3001365756817616640
         start = [2., 4., .005, 2017.5, 1., .01, 0., 0., 0., -.2, 1.]
-        payload = dict(result=dict(status='converged', u0=.3, chi2=5., elapsed_seconds=1.),
+        payload = dict(result=dict(status='converged', u0=.3, chi2=5., elapsed_seconds=1.,
+                                   attempts=1, selected_attempt=1),
                        detail=dict(initial_diagnostics=dict(x=start, MUWE=2., L2_error=.2, projected_gradient_inf=.1),
                                    initial_chi2=20., retry_seed=sid, stop_reason='early_stop_muwe_gradient',
                                    planned_starts=[start, start],
                                    search_envelope={'lower': ['-Infinity']*11, 'upper': ['Infinity']*11},
                                    attempts=[dict(number=1, initial_parameters=start, final_parameters=start,
-                                                  status='completed', chi2=5., function_evaluations=3)]))
+                                                  status='completed', chi2=5., iterations=12,
+                                                  function_evaluations=3)]))
+        payload['result'].update(fit_summary(payload['result'], payload['detail'], 14))
         with tempfile.TemporaryDirectory() as directory, sqlite3.connect(':memory:') as db:
             root = Path(directory)
             db.execute('CREATE TABLE results (source_id INTEGER, payload TEXT)')
@@ -96,8 +99,36 @@ class FormatTests(unittest.TestCase):
                 row, = csv.DictReader(stream)
             self.assertEqual(row['sourceId'], str(sid))
             self.assertNotIn('final_parameters', row)
+            self.assertEqual(row['n_transits_used'], '14')
+            self.assertEqual(row['restarts'], '0')
+            self.assertEqual(row['iterations'], '12')
+            self.assertEqual(json.loads(row['selected_start']), start)
             table = pq.read_table(root/'diagnostics/attempts.parquet')
             self.assertEqual(table['sourceId'].to_pylist(), [sid]*3)
             self.assertEqual(table['status'].to_pylist(), ['initial_model', 'completed', 'not_run'])
             self.assertEqual(table['chi2'].to_pylist(), [20., 5., None])
             self.assertEqual(table['final_parameters'].to_pylist(), [start, start, None])
+
+    def test_selected_start_and_iteration_count_follow_selected_attempt(self):
+        first = [float(i) for i in range(11)]
+        second = first.copy()
+        second[2] = .2
+        detail = dict(planned_starts=[first, second], initial_diagnostics={'x': first},
+                      attempts=[{'number': 1, 'iterations': 9}, {'number': 2, 'iterations': 15}])
+        selected = fit_summary({'attempts': 2, 'selected_attempt': 2}, detail, 18)
+        self.assertEqual(selected['restarts'], 1)
+        self.assertEqual(selected['iterations'], 15)
+        self.assertEqual(json.loads(selected['selected_start']), second)
+
+        initial = fit_summary({'attempts': 2, 'selected_attempt': 0}, detail, 18)
+        self.assertEqual(initial['iterations'], 0)
+        self.assertEqual(json.loads(initial['selected_start']), first)
+
+    def test_interrupted_selected_attempt_has_no_iteration_count(self):
+        start = [float(i) for i in range(11)]
+        detail = dict(planned_starts=[start], attempts=[{'number': 1, 'status': 'timeout'}])
+        summary = fit_summary({'attempts': 1, 'selected_attempt': 1}, detail, None)
+        self.assertEqual(summary['restarts'], 0)
+        self.assertIsNone(summary['iterations'])
+        self.assertIsNone(summary['n_transits_used'])
+        self.assertEqual(json.loads(summary['selected_start']), start)

@@ -99,6 +99,7 @@ class Observation:
     w_5p: np.ndarray
     bs_fit: np.ndarray
     catalogue_x: np.ndarray
+    n_transits_used: int | None = None
 
 class MissingParameters(ValueError):
     pass
@@ -173,8 +174,13 @@ def read_observations(path, parameters, row_group=None, source_id=None):
     bs = -east[:, None]*p0 - north[:, None]*q0 + (a["obs_time_bary_corr"]/AU_LIGHT_TIME_NS)[:, None]*r0
     x = np.array([p["ra"], p["dec"], .001, p["refEpoch"], 1., .001, .001,
                   p["pmra"], p["pmdec"], p["parallax"], 0.])
+    n_transits_used = None
+    if "transitId" in table.column_names:
+        transit_ids = table["transitId"]
+        if pa.types.is_integer(transit_ids.type) and transit_ids.null_count == 0:
+            n_transits_used = len(transit_ids.unique())
     return Observation(sid, p["lc_id"], path, p, t_obs, a["theta"], a["w"], a["wError"],
-                       a["wDiff"], a["w_5p"], bs, x)
+                       a["wDiff"], a["w_5p"], bs, x, n_transits_used)
 
 
 def model_prediction(tobs, phi, bsfit, photo, external):
