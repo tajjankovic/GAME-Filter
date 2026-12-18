@@ -12,7 +12,12 @@ LEGACY_RESULT_COLUMNS = (
     "L2_error", "implementation", "legacy_l2_pass", "gtol", "selected_attempt",
 )
 
-RESULT_COLUMNS = (*LEGACY_RESULT_COLUMNS, 'n_transits_used', 'restarts', 'iterations', 'selected_start')
+PILOT_RESULT_COLUMNS = (*LEGACY_RESULT_COLUMNS, 'n_transits_used', 'restarts', 'iterations', 'selected_start')
+FIT_PARAMETER_COLUMNS = ('drac', 'ddec', 'pmrac_source', 'pmdec_source', 'parallax',
+                         'u0', 't0', 'tE', 'piEE', 'piEN', 'thetaE')
+RESULT_COLUMNS = ('sourceId', *FIT_PARAMETER_COLUMNS, 'MUWE_0', 'MUWE', 'L2_error',
+                  'iterations', 'restarts', 'n_transits_used', 'n_ccd', 'selected_start', 'status')
+VALIDATION_COLUMNS = ('sourceId', 'lc_id', 'status', 'message', 'n_ccd', 'parallax')
 
 
 def csv_result(row):

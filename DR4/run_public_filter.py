@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter, deque
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
 import csv
 from datetime import datetime, timezone
 import fcntl
@@ -21,11 +21,12 @@ import time
 import zlib
 
 from pilot_config import load_config
-from result_schema import RESULT_COLUMNS, csv_result
+from result_schema import FIT_PARAMETER_COLUMNS, RESULT_COLUMNS, VALIDATION_COLUMNS, csv_result
 
 ROOT = Path(__file__).resolve().parent
 MIB = 1024**2
 SOURCE_FILE_LIMIT = 4*MIB
+SOURCE_DIAGNOSTIC_COLUMNS = ('sourceId', 'selected_attempt', 'elapsed_seconds', 'boundary_flags', 'message')
 
 
 def sha(path):
@@ -98,6 +99,8 @@ def worker():
     resource.setrlimit(resource.RLIMIT_AS, (as_limit, as_limit))
     os.sched_setaffinity(0, {request['cpu']})
     started = time.monotonic()
+    diagnostics = None
+    fit_seconds = 0.
     with redirect_stdout(sys.stderr):
         from Minimizer_code import minimize_one_example as model
         from astropy.utils import iers
@@ -115,7 +118,11 @@ def worker():
             else:
                 settings = model.Settings.from_config(policy)
                 result, detail, _ = model.fit_source(data, settings, policy=policy)
-                if not policy['record_attempts']:
+                legacy = detail['result']
+                fit_seconds = legacy['elapsed_seconds']
+                if policy['record_attempts']:
+                    diagnostics = {name: legacy[name] for name in SOURCE_DIAGNOSTIC_COLUMNS}
+                else:
                     detail = None
         except model.MissingParameters as exc:
             result = dict(status='skipped_missing_parameters', message=str(exc))
@@ -125,11 +132,13 @@ def worker():
             detail = None
         devices = [str(device) for device in model.jax.devices()]
     payload = dict(result=result, peak_worker_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024,
-                   worker_seconds=time.monotonic()-started, devices=devices)
+                   worker_seconds=time.monotonic()-started, fit_seconds=fit_seconds, devices=devices)
+    if diagnostics is not None:
+        payload['diagnostics'] = diagnostics
     if detail is not None:
         payload['detail'] = {key: detail[key] for key in ('attempts', 'initial_diagnostics', 'planned_starts',
                                                          'search_envelope', 'stop_reason', 'retry_seed')}
-        payload['detail']['initial_chi2'] = result['chi2_initial']
+        payload['detail']['initial_chi2'] = detail['result']['chi2_initial']
     print(json.dumps(model.json_safe(payload), allow_nan=False))
 
 
@@ -177,6 +186,8 @@ def export(db, output, policy, mode, budget):
         diag.mkdir(exist_ok=True)
     attempt_path = diag/'attempts.parquet'
     attempt_tmp = attempt_path.with_suffix('.parquet.tmp')
+    source_path = diag/'source_diagnostics.csv'
+    source_tmp = source_path.with_suffix('.csv.tmp')
     schema = pa.schema([
         ('run_id', pa.string()), ('sourceId', pa.int64()), ('attempt', pa.int32()), ('status', pa.string()),
         ('stop_reason', pa.string()), ('retry_seed', pa.string()), ('initial_parameters', pa.list_(pa.float64())),
@@ -194,10 +205,15 @@ def export(db, output, policy, mode, budget):
     batched = []
     parquet = pq.ParquetWriter(attempt_tmp, schema, compression='zstd') if attempts else None
     try:
-        with scratch.open('w', newline='') as stream:
-            fields = ('run_id', *RESULT_COLUMNS)
+        with scratch.open('w', newline='') as stream, ExitStack() as stack:
+            fields = RESULT_COLUMNS if mode == 'fit' else ('run_id', *VALIDATION_COLUMNS)
             writer = csv.DictWriter(stream, fieldnames=fields, extrasaction='ignore')
             writer.writeheader()
+            source_writer = None
+            if attempts:
+                source_stream = stack.enter_context(source_tmp.open('w', newline=''))
+                source_writer = csv.DictWriter(source_stream, SOURCE_DIAGNOSTIC_COLUMNS, extrasaction='ignore')
+                source_writer.writeheader()
             for sid, raw in db.execute('SELECT source_id, payload FROM results ORDER BY source_id'):
                 payload = json.loads(zlib.decompress(raw) if isinstance(raw, bytes) else raw)
                 result = payload['result']
@@ -205,31 +221,36 @@ def export(db, output, policy, mode, budget):
                 counts[result['status']] += 1
                 peak = max(peak, payload.get('peak_worker_rss_bytes', 0))
                 worker_seconds += payload.get('worker_seconds', 0.)
-                fit_seconds += result.get('elapsed_seconds', 0.)
+                fit_seconds += payload.get('fit_seconds', 0.)
                 devices.update(payload.get('devices', []))
+                if source_writer is not None:
+                    source_writer.writerow(dict(payload.get('diagnostics', result), sourceId=sid))
                 if parquet is not None and payload.get('detail') is not None:
                     batched.extend(rows_for_attempts(output.name, sid, payload['detail'], policy['bounds']['u0_min_abs']))
                     if len(batched) >= 4096:
                         parquet.write_table(pa.Table.from_pylist(batched, schema=schema))
                         batched.clear()
                         stream.flush()
-                        if scratch.stat().st_size + attempt_tmp.stat().st_size > budget:
+                        source_stream.flush()
+                        if scratch.stat().st_size + attempt_tmp.stat().st_size + source_tmp.stat().st_size > budget:
                             raise ValueError('Result export exceeds the output byte limit')
         if parquet is not None:
             if batched:
                 parquet.write_table(pa.Table.from_pylist(batched, schema=schema))
             parquet.close()
             parquet = None
-        if scratch.stat().st_size + (attempt_tmp.stat().st_size if attempts else 0) > budget:
+        if scratch.stat().st_size + (attempt_tmp.stat().st_size + source_tmp.stat().st_size if attempts else 0) > budget:
             raise ValueError('Result export exceeds the output byte limit')
         scratch.replace(table_path)
         if attempts:
             attempt_tmp.replace(attempt_path)
+            source_tmp.replace(source_path)
     finally:
         if parquet is not None:
             parquet.close()
         scratch.unlink(missing_ok=True)
         attempt_tmp.unlink(missing_ok=True)
+        source_tmp.unlink(missing_ok=True)
     return dict(counts=dict(counts), peak_worker_rss_bytes=peak, devices=sorted(devices),
                 cumulative_worker_seconds=worker_seconds, cumulative_fit_seconds=fit_seconds)
 
@@ -272,11 +293,14 @@ def run(args):
                         dataset_manifest_sha256=sha(dataset_path), source_ids_sha256=source_hash,
                         provenance='public Gaia DR4', epoch_solution_id=dataset['epoch_solution_id'],
                         code=code_state(), environment=environment(), mode=args.mode,
+                        result_columns=list(RESULT_COLUMNS if args.mode == 'fit' else ('run_id', *VALIDATION_COLUMNS)),
+                        selected_start_parameter_order=list(FIT_PARAMETER_COLUMNS),
                         attempt_parameter_order=['ra_deg', 'dec_deg', 'u0', 't0_jyear_tcb', 'tE_year',
                                                  'piEN', 'piEE', 'pmra', 'pmdec', 'parallax_mas', 'thetaE_mas'],
-                        output_units=dict(ra='affine equivalent deg', dec='affine equivalent deg',
+                        output_units=dict(drac='mas east of the epoch tangent point',
+                                          ddec='mas north of the epoch tangent point',
                                           parallax='mas', pmrac_source='mas/Julian year', pmdec_source='mas/Julian year',
-                                          t0='JD - 2450000 TCB', t0_jyear_tcb='Julian year TCB',
+                                          t0='JD - 2450000 TCB',
                                           tE='days', thetaE='mas', u0='dimensionless', piEN='dimensionless',
                                           piEE='dimensionless', elapsed_seconds='s'))
     output.mkdir(parents=True, exist_ok=True)

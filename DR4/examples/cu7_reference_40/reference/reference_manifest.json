@@ -1,6 +1,4 @@
 {
-  "release_tag": "dr4-pilot-v1.1",
-  "code_commit": "f20fe92568879d1052d090b7e9730fefeb9a2370",
   "provenance": "public Gaia DR4",
   "epoch_solution_id": "2888461026632663040",
   "source_count": 40,
@@ -17,11 +15,11 @@
       "jaxtromet": "0.9.1"
     }
   },
-  "cpu_workers": 32,
+  "cpu_workers": 8,
   "numerical_threads_per_worker": 1,
   "wall_limit_seconds": null,
   "source_wall_limit_seconds": null,
-  "fit_started_utc": "2026-12-18T12:53:54.885988+00:00",
+  "fit_started_utc": "2026-12-18T15:31:07.824388+00:00",
   "epoch_fits": {
     "4511290951726598656": {
       "sha256": "8796029bcacd6d526f94ae041b2a647fa3424e3a67fd000aff3ba5521bb01770",
@@ -185,14 +183,15 @@
     }
   },
   "files_sha256": {
-    "README.md": "4243d9b5b72be4c1f1e002675ff09a8934107bb0a54d2c05bd73788e130313eb",
+    "README.md": "42458a32a458f8041abfee5cde0105d7b3f32cdc57b415a5e9dbf77dd6488e71",
     "input/dataset_manifest.json": "f60ad98a5c45f9613321d72486e85b44a7302b016efa927c59ed94a01c3be726",
     "input/epochs/part-00001.parquet": "b6abeecb40648a9b038e2baf06b6ec2b9b4254af206bbb897f28cc8756f8c527",
     "input/params.csv": "00cabc146b8854849faba85427d701dc42d4b68c588d9833c097f5fcc054d929",
     "input/source_index.csv": "47a7b4be2a495a642ab4cf250d1a78ad5fc1ea5c092414a537d3b4b67a02944e",
-    "reference/attempts.parquet": "d8f3eebb3428e4865c5819c808fb4f4298cd98cc197565f66fdce761fad6d71c",
-    "reference/results.csv": "9d6f7563fc1e17b4ca6e1104f20d6bd9790c9de523048e0b4ab01f33017137a3",
+    "reference/attempts.parquet": "5cccb25c2b68e7533ad42fca776ceb4855b86758c0284e4ddfb6b0d099b21a4b",
+    "reference/results.csv": "235ca27304b8cb055435a932b85cf567332f62611abbe9f2374a3a6b5498de97",
     "reference/retained_ccds.parquet": "876db097b64464adeb1d8066dcbad209125808d358b883721bbb13b9c628a7fa",
+    "reference/source_diagnostics.csv": "46aa834c21a30bd28f174ef134d5a55440f76d6d7546d1897fdeab64f3cca59c",
     "sources.csv": "fd6847feabdfb71271c3caf04123370a273ae77dfc5d04c246f222b485484ebf"
   },
   "baseline_config": {
@@ -206,5 +205,81 @@
   "selection_seed": 20261218,
   "catalogue_reference_epoch_tcb_jyear": 2017.5,
   "retained_ccd_count": 24448,
-  "prepared_data_manifest": "input/dataset_manifest.json"
+  "prepared_data_manifest": "input/dataset_manifest.json",
+  "baseline_code_commit": "f20fe92568879d1052d090b7e9730fefeb9a2370",
+  "baseline_release_tag": "dr4-pilot-v1.1",
+  "code_file_sha256": {
+    "DR4/Minimizer_code/minimize_one_example.py": "442542fa4ff783303c0a05e9a49b0e061e6260407819a8e09651b4eaa1dd5c24",
+    "DR4/Minimizer_code/test_real_minimizer.py": "f26d9641049a58ca1a29f061fd194544cedbf0a51f4b791facfe94e7d6a97f89",
+    "DR4/Minimizer_code/test_residual_initialisation.py": "5a30461869b4e5ac91f3aec1e546099f57e0f6648dd2e54f15e51b94dcf7c15f",
+    "DR4/Minimizer_code/test_v14_constraints.py": "77ad7d91ebc90ed85b4c7940dafed850f94f81c7d1bf0c59c9f0cc7064539c47",
+    "DR4/README.md": "af98bd218e8b13f08e6002e81e72fb78db924a068e98ba5cc2af24a9f98f0dd8",
+    "DR4/result_schema.py": "b795886495f21efac218351287a79b4dca3201ffd593b00c2a9346ebc2b8cffc",
+    "DR4/run_public_filter.py": "c36bd793856cc8ec527b4341b11a0766808f37763f459c6f5ed5d5a0cc632bbb",
+    "DR4/tests/test_pilot.py": "c09ab7b09ef3ed34202110c7abbd06909670c255231fc2fe6544d6a6910824e4"
+  },
+  "fit_wall_seconds": 43.20400418195641,
+  "result_columns": [
+    "sourceId",
+    "drac",
+    "ddec",
+    "pmrac_source",
+    "pmdec_source",
+    "parallax",
+    "u0",
+    "t0",
+    "tE",
+    "piEE",
+    "piEN",
+    "thetaE",
+    "MUWE_0",
+    "MUWE",
+    "L2_error",
+    "iterations",
+    "restarts",
+    "n_transits_used",
+    "n_ccd",
+    "selected_start",
+    "status"
+  ],
+  "selected_start_parameter_order": [
+    "drac",
+    "ddec",
+    "pmrac_source",
+    "pmdec_source",
+    "parallax",
+    "u0",
+    "t0",
+    "tE",
+    "piEE",
+    "piEN",
+    "thetaE"
+  ],
+  "attempt_parameter_order": [
+    "ra_deg",
+    "dec_deg",
+    "u0",
+    "t0_jyear_tcb",
+    "tE_year",
+    "piEN",
+    "piEE",
+    "pmra",
+    "pmdec",
+    "parallax_mas",
+    "thetaE_mas"
+  ],
+  "output_units": {
+    "drac": "mas east of the epoch tangent point",
+    "ddec": "mas north of the epoch tangent point",
+    "parallax": "mas",
+    "pmrac_source": "mas/Julian year",
+    "pmdec_source": "mas/Julian year",
+    "t0": "JD - 2450000 TCB",
+    "tE": "days",
+    "thetaE": "mas",
+    "u0": "dimensionless",
+    "piEN": "dimensionless",
+    "piEE": "dimensionless",
+    "elapsed_seconds": "s"
+  }
 }

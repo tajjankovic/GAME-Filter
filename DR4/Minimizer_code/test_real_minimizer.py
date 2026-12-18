@@ -147,6 +147,17 @@ class LoaderTests(unittest.TestCase):
             params={data.source_id+1:dict(data.params,parallax=90),data.source_id:data.params.copy()}
             loaded=m.read_observations(path,params)
             np.testing.assert_array_equal(loaded.transit_ids, transit_ids)
+            arrays = {name: table[name].to_numpy() for name in m.CCD_COLUMNS}
+            in_memory = m.make_observations(str(data.source_id), params[data.source_id],
+                                           arrays, transit_ids=transit_ids)
+            np.testing.assert_array_equal(in_memory.transit_ids, loaded.transit_ids)
+            np.testing.assert_array_equal(in_memory.t_obs, loaded.t_obs)
+            np.testing.assert_array_equal(in_memory.bs_fit, loaded.bs_fit)
+            np.testing.assert_allclose(in_memory.w_5p, loaded.w_5p, atol=1e-12, rtol=0)
+            np.testing.assert_allclose(in_memory.residual, loaded.residual, atol=1e-12, rtol=0)
+            self.assertLess(m.validate_observations(in_memory), 1e-7)
+            with self.assertRaisesRegex(ValueError, 'exact integer transit ID'):
+                m.make_observations(data.source_id, data.params, arrays, transit_ids=transit_ids.astype(float))
             pq.write_table(table.drop(['transitId']), path)
             self.assertIsNone(m.read_observations(path, params).transit_ids)
             np.testing.assert_allclose(loaded.t_obs,dt+data.params['refEpoch'],atol=1e-13)
@@ -163,13 +174,17 @@ class RetryTests(unittest.TestCase):
         data = synthetic()
         data.transit_ids = 2**53 + 1 + np.arange(len(data.w)) // 4
         row, detail, _ = m.fit_source(data, m.Settings(max_retries=0, maxiter=2))
+        self.assertEqual(tuple(row), m.RESULT_COLUMNS)
         self.assertEqual(row['n_transits_used'], 25)
         self.assertEqual(row['restarts'], 0)
-        selected = row['selected_attempt']
+        selected = detail['result']['selected_attempt']
         expected_iterations = detail['attempts'][selected - 1]['iterations'] if selected else 0
         self.assertEqual(row['iterations'], expected_iterations)
         self.assertIsInstance(row['selected_start'], list)
-        np.testing.assert_array_equal(row['selected_start'], detail['planned_starts'][0])
+        selected_start = detail['planned_starts'][0]
+        self.assertEqual(row['selected_start'][6], float(m.Time(selected_start[3], format='jyear', scale='tcb').jd - 2450000.))
+        self.assertEqual(row['selected_start'][7], selected_start[4] * 365.25)
+        self.assertEqual(row['selected_start'][8:10], [selected_start[6], selected_start[5]])
 
     def test_failed_retries_keep_finite_initial_model_and_obey_limit(self):
         data=synthetic();x=data.catalogue_x.copy();bounds=m.make_bounds(data);calls=[]
@@ -202,7 +217,7 @@ class RetryTests(unittest.TestCase):
         data=synthetic()
         with redirect_stdout(StringIO()):
             row,detail,prediction=m.fit_source(data,m.Settings(max_retries=0,maxiter=10),microlensing=False)
-        self.assertEqual(row['attempts'],1)
+        self.assertEqual(detail['result']['attempts'],1)
         self.assertTrue(np.isfinite(row['MUWE']))
         self.assertTrue(np.isfinite(prediction).all())
         self.assertLessEqual(row['MUWE'],row['MUWE_0']+1e-8)

@@ -19,7 +19,9 @@ import time
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pilot_config import BASELINE, BASELINE_PATH, load_config
-from result_schema import LEGACY_RESULT_COLUMNS, RESULT_COLUMNS, csv_result
+from result_schema import (FIT_PARAMETER_COLUMNS, LEGACY_RESULT_COLUMNS, PILOT_RESULT_COLUMNS,
+                           RESULT_COLUMNS, VALIDATION_COLUMNS, csv_result)
+from conversion.add_catalogue_residuals import predict_al
 
 os.environ.setdefault("XLA_FLAGS", "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1")
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -63,6 +65,8 @@ PARAM_NAMES = ("ra_deg", "dec_deg", "u0", "t0_jyear_tcb", "tE_year",
 # At the user's request piEN/piEE stay direct box-constrained components. Their
 # +/-100 box is an intentional exception to Lukasz's amplitude interval.
 REQUIRED_PARAMS = ("ra", "dec", "pmra", "pmdec", "parallax", "refEpoch", "ra0", "dec0")
+CCD_COLUMNS = ("elapsedNanoSecs", "obs_time_bary_corr", "theta", "varpiFactorAl",
+               "varpiFactorAc", "w", "wError")
 
 @dataclass
 class Settings:
@@ -89,7 +93,7 @@ class Settings:
 class Observation:
     source_id: int
     lc_id: int
-    path: Path
+    path: Path | None
     params: dict
     t_obs: np.ndarray
     phi_obs: np.ndarray
@@ -136,8 +140,7 @@ def read_observations(path, parameters, row_group=None, source_id=None):
     else:
         with pq.ParquetFile(path) as parquet:
             table = parquet.read_row_group(row_group)
-    required = {"sourceId", "elapsedNanoSecs", "obs_time_bary_corr", "theta", "varpiFactorAl",
-                "varpiFactorAc", "w", "wError", "wDiff", "w_5p"}
+    required = {"sourceId", *CCD_COLUMNS, "wDiff", "w_5p"}
     if not required <= set(table.column_names):
         raise ValueError(f"Missing observation columns: {sorted(required - set(table.column_names))}")
     if not pa.types.is_integer(table["sourceId"].type):
@@ -145,22 +148,60 @@ def read_observations(path, parameters, row_group=None, source_id=None):
     ids = table["sourceId"].unique().to_pylist()
     if len(ids) != 1 or ids[0] is None or ids[0] not in parameters:
         raise ValueError("Missing, mixed or unmatched sourceId")
-    sid, p = ids[0], parameters[ids[0]]
+    sid = ids[0]
     if source_id is not None and sid != source_id:
         raise ValueError(f"Observation index expected {source_id}, found {sid}")
-    missing = [k for k in REQUIRED_PARAMS if p[k] is None]
+    convention = json.loads((table.schema.metadata or {}).get(b"game_dataset", b"{}"))
+    if (convention.get("angle_unit") != "deg" or convention.get("position_unit") != "mas"
+            or convention.get("time_scale") != "TCB" or convention.get("time_origin_jd") != 2455197.5):
+        raise ValueError("Expected declared degrees, mas and TCB ns since JD 2455197.5")
+    a = {name: table[name].to_numpy() for name in (*CCD_COLUMNS, "wDiff", "w_5p")}
+    transit_ids = None
+    if "transitId" in table.column_names:
+        column = table["transitId"]
+        if pa.types.is_integer(column.type) and column.null_count == 0:
+            transit_ids = column.to_numpy()
+    return make_observations(sid, parameters[sid], a, transit_ids=transit_ids, path=path)
+
+
+def make_observations(source_id, parameters, ccds, *, transit_ids=None, path=None):
+    """Build a fit input from retained, aligned CCD arrays in the DR4 input units."""
+    identifier = str(source_id)
+    if (not identifier.isascii() or not identifier.isdecimal()
+            or not 0 < int(identifier) < 2**63):
+        raise ValueError("source_id must be an exact positive 64-bit integer")
+    sid = int(identifier)
+    p = parameters
+    missing = [key for key in REQUIRED_PARAMS if p.get(key) is None or not np.isfinite(p[key])]
     if missing:
         raise MissingParameters(f"sourceId={sid}: missing catalogue parameters {missing}")
     if not (-90 < p["dec0"] < 90 and -90 <= p["dec"] <= 90
             and 0 <= p["ra"] < 360 and 0 <= p["ra0"] < 360):
         raise ValueError("Invalid source/reference coordinates")
-    convention = json.loads((table.schema.metadata or {}).get(b"game_dataset", b"{}"))
-    if (convention.get("angle_unit") != "deg" or convention.get("position_unit") != "mas"
-            or convention.get("time_scale") != "TCB" or convention.get("time_origin_jd") != 2455197.5):
-        raise ValueError("Expected declared degrees, mas and TCB ns since JD 2455197.5")
-    a = {name: table[name].to_numpy() for name in required if name != "sourceId"}
-    if not all(np.all(np.isfinite(v)) for v in a.values()) or len(table) <= 11 or np.any(a["wError"] <= 0):
+    if not set(CCD_COLUMNS) <= set(ccds):
+        raise ValueError(f"Missing observation columns: {sorted(set(CCD_COLUMNS) - set(ccds))}")
+    a = {name: np.asarray(ccds[name]) for name in CCD_COLUMNS}
+    shape = a["w"].shape
+    if (len(shape) != 1 or shape[0] <= 11
+            or any(v.shape != shape or not np.all(np.isfinite(v)) for v in a.values())
+            or np.any(a["wError"] <= 0)):
         raise ValueError("Need >11 finite observations and positive errors")
+    if transit_ids is not None:
+        transit_ids = np.asarray(transit_ids)
+        if transit_ids.shape != shape or transit_ids.dtype.kind not in "iu":
+            raise ValueError("Provide one exact integer transit ID per retained CCD")
+    if "w_5p" in ccds or "wDiff" in ccds:
+        if not {"w_5p", "wDiff"} <= set(ccds):
+            raise ValueError("Provide both w_5p and wDiff, or omit both to compute them")
+        for name in ("w_5p", "wDiff"):
+            a[name] = np.asarray(ccds[name])
+            if a[name].shape != shape or not np.all(np.isfinite(a[name])):
+                raise ValueError(f"{name} must be finite and aligned with the retained CCDs")
+    else:
+        a["w_5p"] = predict_al(p, a["elapsedNanoSecs"], a["obs_time_bary_corr"],
+                              a["theta"], a["varpiFactorAl"])
+        a["wDiff"] = a["w"] - a["w_5p"]
+
     t_obs = 2010. + a["elapsedNanoSecs"] / NS_PER_YEAR + a["obs_time_bary_corr"] / NS_PER_YEAR
     theta = np.deg2rad(a["theta"])
     east = a["varpiFactorAl"] * np.sin(theta) - a["varpiFactorAc"] * np.cos(theta)
@@ -174,12 +215,7 @@ def read_observations(path, parameters, row_group=None, source_id=None):
     bs = -east[:, None]*p0 - north[:, None]*q0 + (a["obs_time_bary_corr"]/AU_LIGHT_TIME_NS)[:, None]*r0
     x = np.array([p["ra"], p["dec"], .001, p["refEpoch"], 1., .001, .001,
                   p["pmra"], p["pmdec"], p["parallax"], 0.])
-    transit_ids = None
-    if "transitId" in table.column_names:
-        column = table["transitId"]
-        if pa.types.is_integer(column.type) and column.null_count == 0:
-            transit_ids = column.to_numpy()
-    return Observation(sid, p["lc_id"], path, p, t_obs, a["theta"], a["w"], a["wError"],
+    return Observation(sid, p.get("lc_id", 0), path, p, t_obs, a["theta"], a["w"], a["wError"],
                        a["wDiff"], a["w_5p"], bs, x, transit_ids)
 
 
@@ -626,6 +662,19 @@ def fit_summary(result, detail, transit_ids):
                 iterations=iterations, selected_start=list(map(float, start)))
 
 
+def output_parameters(coefficients, params):
+    """Convert the solver's native vector to the units in the result table."""
+    ra, dec, u0, t0, te, pi_n, pi_e, pmra, pmdec, parallax, theta_e = coefficients
+    ra0, dec0 = params["ra0"], params["dec0"]
+    wrap = np.floor((params["ra"] - ra0 + 180.) / 360.) * 360.
+    east_mas = (ra - ra0 - wrap) * np.cos(np.deg2rad(dec0)) * 3_600_000
+    north_mas = (dec - dec0) * 3_600_000
+    return dict(drac=float(east_mas), ddec=float(north_mas), pmrac_source=float(pmra),
+                pmdec_source=float(pmdec), parallax=float(parallax), u0=float(u0),
+                t0=float(Time(t0, format='jyear', scale='tcb').jd - 2450000.),
+                tE=float(te * 365.25), piEE=float(pi_e), piEN=float(pi_n), thetaE=float(theta_e))
+
+
 def fit_source(data, settings, microlensing=True, policy=BASELINE):
     settings.validate()
     started = time.monotonic()
@@ -659,15 +708,15 @@ def fit_source(data, settings, microlensing=True, policy=BASELINE):
                      seed=seed, policy=policy)
     x = np.asarray(best['x'])
     n, k = len(data.w), best['n_parameters']
+    fitted = output_parameters(x, data.params)
+    if not microlensing:
+        fitted.update(dict.fromkeys(('u0', 't0', 'tE', 'piEE', 'piEN', 'thetaE')))
     boundary = boundary_flags(x, bounds, microlensing, u0_min)
     converged = best['projected_gradient_inf'] <= settings.gtol
     row = dict(sourceId=str(data.source_id), lc_id=data.lc_id, status='converged' if converged else 'not_converged',
                message=best['message'], n_ccd=n, ra=x[0], dec=x[1],
-               u0=x[2] if microlensing else None,
-               t0=float(Time(x[3], format='jyear', scale='tcb').jd-2450000.) if microlensing else None,
-               t0_jyear_tcb=x[3] if microlensing else None, tE=x[4]*365.25 if microlensing else None,
-               piEN=x[5] if microlensing else None, piEE=x[6] if microlensing else None,
-               pmrac_source=x[7], pmdec_source=x[8], parallax=x[9], thetaE=x[10] if microlensing else None,
+               t0_jyear_tcb=x[3] if microlensing else None,
+               **{name: value for name, value in fitted.items() if name not in ("drac", "ddec")},
                MUWE=best['MUWE'], MUWE_0=best['MUWE_0'], catalogue_UWE=np.sqrt(np.sum((data.residual/data.error)**2)/(n-5)),
                chi2=best['MUWE']**2*(n-k), chi2_initial=best['MUWE_0']**2*(n-k), n_parameters=k,
                converged=converged, optimizer_success=best['optimizer_success'],
@@ -701,7 +750,7 @@ def fit_source(data, settings, microlensing=True, policy=BASELINE):
                   time_frame='TCB Julian year', uncertainty_model='supplied CCD uncertainties; no jitter/rescaling',
                   model='original jaxtromet dark unblended point lens with DR4 observer/reference adapter',
                   negative_parallax_policy='Signed astrometric coefficient; no physical distance inferred',
-                  source_position_representation='unbounded affine degree-equivalent coefficients; output RA is not wrapped',
+                  source_position_representation='unbounded affine coefficients internally; east and north mas in the result',
                   retry_selection='minimum finite MUWE, including initial model; residual-derived thetaE/t0/tE starts retained; only u0/piEN/piEE retry starts vary',
                   residual_start_policy=dict(retained_parameters=['thetaE_mas', 't0_jyear_tcb', 'tE_year'],
                                              starting_values='same bounded Gaussian estimates as first attempt',
@@ -713,7 +762,9 @@ def fit_source(data, settings, microlensing=True, policy=BASELINE):
                   convergence_rule='projected-gradient infinity norm in optimiser coordinates <= gtol',
                   legacy_l2_threshold=l2_error_lim)
     row.update(fit_summary(row, detail, getattr(data, 'transit_ids', None)))
-    return row, detail, prediction
+    start = output_parameters(row['selected_start'], data.params)
+    result = dict(row, **fitted, selected_start=[start[name] for name in FIT_PARAMETER_COLUMNS])
+    return {name: result[name] for name in RESULT_COLUMNS}, detail, prediction
 
 
 def json_safe(value):
@@ -731,7 +782,7 @@ def json_safe(value):
         return None if math.isnan(value) else ("Infinity" if value > 0 else "-Infinity")
     return value
 
-def append_results(path, results):
+def append_results(path, results, pilot_results=None, *, columns=RESULT_COLUMNS):
     # run.sh reuses slot CSVs between jobs. Lock and append; never truncate
     # another source's results, including legacy mode='w'. Use a new run dir.
     import fcntl
@@ -740,8 +791,13 @@ def append_results(path, results):
     with path.open("a+", newline="") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         handle.seek(0)
-        fields = tuple(next(csv.reader(handle), RESULT_COLUMNS))
-        if fields not in (RESULT_COLUMNS, LEGACY_RESULT_COLUMNS):
+        fields = tuple(next(csv.reader(handle), columns))
+        if fields in (PILOT_RESULT_COLUMNS, LEGACY_RESULT_COLUMNS):
+            if pilot_results is not None:
+                results = pilot_results
+            elif any("drac" in row or "ddec" in row for row in results):
+                raise ValueError("Use a new CSV for the point 11 result schema")
+        elif fields != columns:
             raise ValueError(f"Unrecognized results header in {path}")
         handle.seek(0, os.SEEK_END)
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore')
@@ -816,7 +872,7 @@ def main(argv=None):
     if args.limit:
         selected = selected[:args.limit]
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    results = []
+    results, pilot_results = [], []
     for index, path in enumerate(selected, 1):
         sid = pq.read_table(path, columns=["sourceId"])["sourceId"][0].as_py()
         try:
@@ -840,14 +896,15 @@ def main(argv=None):
         except Exception as exc:
             row = {"sourceId": str(sid), "status": "error", "message": f"{type(exc).__name__}: {exc}"}
             detail = {"result": row}
-        row.setdefault("implementation", IMPLEMENTATION)
         detail.update(implementation=IMPLEMENTATION, params_sha256=hashlib.sha256(parameter_path.read_bytes()).hexdigest(),
                       minimizer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
         (args.output_dir / f"{sid}_fit.json").write_text(json.dumps(json_safe(detail), indent=2, allow_nan=False) + "\n")
         results.append(row)
+        pilot_results.append(detail["result"])
         print(f"[{index}/{len(selected)}] {sid}: {row['status']} "
-              f"MUWE={row.get('MUWE', '')} attempts={row.get('attempts', 0)}", flush=True)
-    append_results(legacy_csv or args.output_dir / "results.csv", results)
+              f"MUWE={row.get('MUWE', '')} attempts={detail['result'].get('attempts', 0)}", flush=True)
+    append_results(legacy_csv or args.output_dir / "results.csv", results, pilot_results,
+                   columns=VALIDATION_COLUMNS if args.validate_only else RESULT_COLUMNS)
     return int(any(row["status"] == "error" for row in results))
 
 if __name__ == "__main__":

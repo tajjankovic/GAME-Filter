@@ -73,7 +73,7 @@ class ResidualStartTests(unittest.TestCase):
                 np.testing.assert_array_equal(attempt['initial_parameters'][[10,3,4]],first[[10,3,4]])
             self.assertEqual(detail['gaussian_initialisation']['thetaE_mas'],estimate[0])
             self.assertTrue(detail['residual_start_policy']['freely_optimised'])
-            self.assertEqual(row['implementation'],m.IMPLEMENTATION)
+            self.assertEqual(detail['result']['implementation'],m.IMPLEMENTATION)
             self.assertTrue(np.isfinite(prediction).all())
 
 if __name__=='__main__': unittest.main()

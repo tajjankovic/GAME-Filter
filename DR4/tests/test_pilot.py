@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 from pilot_config import BASELINE, load_config
 from prepare_public_epochs import exact_id, read_catalogue_csv
 from Minimizer_code.minimize_one_example import append_results, fit_summary
-from result_schema import LEGACY_RESULT_COLUMNS, RESULT_COLUMNS
+from result_schema import LEGACY_RESULT_COLUMNS, PILOT_RESULT_COLUMNS, RESULT_COLUMNS, VALIDATION_COLUMNS
 from run_public_filter import export, main
 
 
@@ -100,12 +100,17 @@ class FormatTests(unittest.TestCase):
             self.assertEqual(result['counts'], {'converged': 1})
             with (root/'results.csv').open() as stream:
                 row, = csv.DictReader(stream)
+            self.assertEqual(tuple(row), RESULT_COLUMNS)
             self.assertEqual(row['sourceId'], str(sid))
             self.assertNotIn('final_parameters', row)
             self.assertEqual(row['n_transits_used'], '14')
             self.assertEqual(row['restarts'], '0')
             self.assertEqual(row['iterations'], '12')
             self.assertEqual(json.loads(row['selected_start']), start)
+            with (root/'diagnostics/source_diagnostics.csv').open() as stream:
+                diagnostic, = csv.DictReader(stream)
+            self.assertEqual(diagnostic['selected_attempt'], '1')
+            self.assertEqual(diagnostic['elapsed_seconds'], '1.0')
             table = pq.read_table(root/'diagnostics/attempts.parquet')
             self.assertEqual(table['sourceId'].to_pylist(), [sid]*3)
             self.assertEqual(table['status'].to_pylist(), ['initial_model', 'completed', 'not_run'])
@@ -136,18 +141,32 @@ class FormatTests(unittest.TestCase):
         self.assertIsNone(summary['n_transits_used'])
         self.assertEqual(summary['selected_start'], start)
 
-    def test_single_source_csv_preserves_existing_header_and_extends_new_files(self):
-        row = dict(sourceId='3001365756817616640', status='converged', selected_start=[1.] * 11)
+    def test_single_source_csv_preserves_existing_header_and_uses_compact_new_files(self):
+        row = dict(sourceId='3001365756817616640', status='converged', drac=2., selected_start=[1.] * 11)
+        pilot = dict(sourceId=row['sourceId'], status=row['status'], ra=10., selected_start=[2.] * 11)
         with tempfile.TemporaryDirectory() as directory:
             old_path = Path(directory) / 'old.csv'
+            pilot_path = Path(directory) / 'pilot.csv'
             new_path = Path(directory) / 'new.csv'
+            validation = Path(directory) / 'validation.csv'
             old_path.write_text(','.join(LEGACY_RESULT_COLUMNS) + '\n')
-            append_results(old_path, [row])
-            append_results(new_path, [row])
-            for path, fields in ((old_path, LEGACY_RESULT_COLUMNS), (new_path, RESULT_COLUMNS)):
+            pilot_path.write_text(','.join(PILOT_RESULT_COLUMNS) + '\n')
+            for path in (old_path, pilot_path, new_path):
+                append_results(path, [row], [pilot])
+            append_results(validation, [dict(sourceId=row['sourceId'], status='validated', message='verified')],
+                           columns=VALIDATION_COLUMNS)
+            for path, fields in ((old_path, LEGACY_RESULT_COLUMNS), (pilot_path, PILOT_RESULT_COLUMNS),
+                                 (new_path, RESULT_COLUMNS), (validation, VALIDATION_COLUMNS)):
                 with path.open(newline='') as stream:
                     reader = csv.DictReader(stream)
                     result, = reader
                     self.assertEqual(tuple(reader.fieldnames), fields)
                     self.assertNotIn(None, result)
-            self.assertEqual(json.loads(result['selected_start']), row['selected_start'])
+                if path == validation:
+                    self.assertEqual(result['message'], 'verified')
+                elif path == new_path:
+                    self.assertEqual(json.loads(result['selected_start']), row['selected_start'])
+                else:
+                    self.assertEqual(float(result['ra']), pilot['ra'])
+                    if path == pilot_path:
+                        self.assertEqual(json.loads(result['selected_start']), pilot['selected_start'])
