@@ -2,8 +2,6 @@
 
 This pilot fits point-lens microlensing models to public Gaia DR4 along-scan CCD astrometry. The baseline uses the AGIS along-scan usage flag, formal CCD uncertainties, both Gaia parallax factors and the barycentric time correction.
 
-Anyone working on Gaia is welcome to copy, run and adapt this pilot for Gaia DR4 processing.
-
 ## Setup and tests
 
 Use Linux and Python 3.11. From this directory, create an isolated environment and run both test suites. Keep the repository layout when running the tests so the legacy-model comparison can read the original minimizer at the repository root.
