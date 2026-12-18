@@ -1,6 +1,6 @@
 # GAME-Filter
 
-The [Gaia DR4 epoch-astrometry pilot](DR4/README.md) has its own setup and usage instructions.
+For public Gaia DR4 epoch astrometry, start with the [DR4 setup and usage instructions](DR4/README.md) and the [40-source CU7 reference example](DR4/examples/cu7_reference_40/). The simulator and minimizer described below are the original mock-data workflow.
 
 <div id="top"></div>
 <!--
@@ -60,10 +60,6 @@ The [Gaia DR4 epoch-astrometry pilot](DR4/README.md) has its own setup and usage
       </ul>
     </li>
     <li><a href="#usage">Usage</a></li>
-      <ul>
-         <li><a href="#basic-steps">Basic Steps</a></li>
-         <li><a href="#running-the-code">Running the code</a></li>
-      </ul>
     </li>
    <!-- <li><a href="#roadmap">Roadmap</a></li> -->
   <!--   <li><a href="#contributing">Contributing</a></li> -->
@@ -152,7 +148,7 @@ GAME Filter (see <a href="https://github.com/tajjankovic/GAME-Filter/tree/main/M
 </p>
 <p>
     <code>
-        MUWE = &#40; &Sigma;<sub>i=1</sub><sup>N</sup> &#40;x<sub>obs,i</sub> - x<sub>fit,i</sub>&#41;<sup>2</sup> / x<sub>err,i</sub><sup>2</sup> &#41;<sup>1/2</sup>,
+        MUWE = &#40; [ &Sigma;<sub>i=1</sub><sup>N</sup> &#40;x<sub>obs,i</sub> - x<sub>fit,i</sub>&#41;<sup>2</sup> / x<sub>err,i</sub><sup>2</sup> ] / &#40;N - 11&#41; &#41;<sup>1/2</sup>,
     </code>
 </p>
 <p>

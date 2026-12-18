@@ -48,9 +48,12 @@ def code_state():
     def git(*args):
         return subprocess.check_output(('git', '-C', str(ROOT), *args), text=True, stderr=subprocess.DEVNULL)
     try:
-        # A Git repository containing the project is not the pilot's own revision.
-        if Path(git('rev-parse', '--show-toplevel').strip()) != ROOT:
-            raise ValueError('Pilot is outside its original Git repository')
+        checkout = Path(git('rev-parse', '--show-toplevel').strip())
+        if checkout != ROOT:
+            if checkout / 'DR4' != ROOT:
+                raise ValueError('Pilot is outside its original Git repository')
+            # The public repository tracks the runner under DR4/.
+            git('ls-files', '--error-unmatch', '--', 'run_public_filter.py')
         revision = git('rev-parse', 'HEAD').strip()
         paths = git('ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0')
         dirty = bool(git('status', '--porcelain'))

@@ -1,10 +1,10 @@
 # Public Gaia DR4 reference example
 
-This example contains the prepared inputs and reference GAME Filter fits for 40 public Gaia DR4 sources. The reference fits use the 21-column output and the [baseline configuration](../../configs/v14_baseline.json). The solver and starting scheme are the same as in `dr4-pilot-v1.1`. The fits are for reproducibility checks. Candidate validation is outside the scope of this example.
+This example contains the prepared inputs and reference GAME Filter fits for 40 public Gaia DR4 sources. The reference fits use the 21-column output and the [baseline configuration](../../configs/v14_baseline.json) shipped with this example. Use the fits to check that your setup reproduces the same results on the same CCD measurements.
 
 ## Sources and files
 
-`sources.csv` lists the exact Gaia source IDs and their groups. The 20 priority sources comprise four cases from [Kaczmarek et al., Appendix A](https://arxiv.org/html/2612.06217v1#A1) and 16 sources ranked by CU7 astrometric Einstein-radius signal-to-noise after the selection screens. The other 20 are a draw without replacement from the remaining eligible public CU7 sources, with Python's random seed `20261218`. [Gaia CU7 catalogue](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_variability/ssec_dm_vari_microlensing.html)
+`sources.csv` lists the exact Gaia source IDs and their groups. The 20 priority sources comprise four cases from Kaczmarek et al. (Izanamisia, Anubysia, Velysia and Acherysia) and 16 sources ranked by CU7 astrometric Einstein-radius signal-to-noise. For the 16 ranked sources we required baseline `G < 19`, a positive Einstein radius of at most 7 mas with a finite positive uncertainty, and a positive CU7 astrometric reduced chi-square of at most 3. We drew the other 20 without replacement from the remaining CU7 sources with complete catalogue astrometry, using Python's random seed `20261218`. [Kaczmarek et al., Appendix A](https://arxiv.org/html/2612.06217v1#A1) · [Gaia CU7 catalogue](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_variability/ssec_dm_vari_microlensing.html)
 
 | File | Contents |
 | --- | --- |
@@ -13,12 +13,12 @@ This example contains the prepared inputs and reference GAME Filter fits for 40 
 | `input/epochs/part-00001.parquet` | The 24,448 retained along-scan CCD measurements with errors, geometry, catalogue prediction and residual |
 | `input/dataset_manifest.json` | File checksums, epoch solution, units, timing and CCD selection |
 | `reference/results.csv` | 21-column fit table, one row per source |
-| `reference/source_diagnostics.csv` | Runtime, winning attempt, bound flags and solver message |
+| `reference/source_diagnostics.csv` | Fit runtime, winning attempt, parameters that reached a limit, and solver message |
 | `reference/attempts.parquet` | Planned and completed starts, fitted vectors, scores and optimizer diagnostics |
 | `reference/retained_ccds.parquet` | Exact integer source and transit IDs and zero-based CCD slots for comparing input selection |
-| `reference/reference_manifest.json` | Code revision, configuration checksum, software versions, original epoch-file provenance and checksums for this example |
+| `reference/reference_manifest.json` | Code and configuration checksums, software versions, original epoch-file provenance and checksums for this example |
 
-Read `source_id` and `sourceId` as decimal text or 64-bit integers. The epoch solution is `2888461026632663040`. The time scale is TCB with the published barycentric correction applied once. The converter kept valid along-scan CCD measurements marked `used_by_agis_al`, with finite model inputs and positive formal uncertainties.
+Read `source_id` and `sourceId` as decimal text or 64-bit integers. The epoch solution is `2888461026632663040`. The time scale is TCB with the published barycentric correction applied once. The tangent point comes from the epoch FITS. For six sources it differs from the catalogue position, by up to about 12 mas. The converter kept valid along-scan CCD measurements marked `used_by_agis_al`, with finite model inputs and positive formal uncertainties.
 
 ## Run the example
 

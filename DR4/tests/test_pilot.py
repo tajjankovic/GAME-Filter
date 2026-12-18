@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,7 +16,7 @@ from pilot_config import BASELINE, load_config
 from prepare_public_epochs import exact_id, read_catalogue_csv
 from Minimizer_code.minimize_one_example import append_results, fit_summary
 from result_schema import LEGACY_RESULT_COLUMNS, PILOT_RESULT_COLUMNS, RESULT_COLUMNS, VALIDATION_COLUMNS
-from run_public_filter import export, main
+from run_public_filter import code_state, export, main
 
 
 class ConfigTests(unittest.TestCase):
@@ -64,6 +65,37 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(distributed_retry_seeds(bounds, 1, 123, config), ordered[:1])
         self.assertEqual(distributed_retry_seeds(bounds, 2, 456, config), ordered)
         self.assertEqual(float(bounds[1][2]), 60.)
+
+
+class CodeStateTests(unittest.TestCase):
+    def test_records_revision_for_a_tracked_dr4_subdirectory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory).resolve()
+
+            def git(*args):
+                return subprocess.check_output(
+                    ['git', '-C', str(checkout), *args], text=True, stderr=subprocess.PIPE
+                ).strip()
+
+            git('init', '-q')
+            pilot = checkout / 'DR4'
+            pilot.mkdir()
+            runner = pilot / 'run_public_filter.py'
+            runner.write_text('# runner\n')
+            git('add', 'DR4/run_public_filter.py')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Track the DR4 runner')
+            with patch('run_public_filter.ROOT', pilot):
+                state = code_state()
+                self.assertEqual(state['commit'], git('rev-parse', 'HEAD'))
+                self.assertFalse(state['dirty'])
+                self.assertEqual(set(state['sha256']), {'run_public_filter.py'})
+                runner.write_text('# edited runner\n')
+                self.assertTrue(code_state()['dirty'])
+                git('rm', '-q', '--cached', 'DR4/run_public_filter.py')
+                fallback = code_state()
+                self.assertIsNone(fallback['commit'])
+                self.assertEqual(set(fallback['sha256']), {'run_public_filter.py'})
 
 
 class FormatTests(unittest.TestCase):
