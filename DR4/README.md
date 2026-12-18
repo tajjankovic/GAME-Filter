@@ -61,13 +61,13 @@ The baseline uses CPU, one initial optimization and up to 30 additional starts. 
 
 `selected_start` uses the fitter's parameter order and units, also recorded in `identity.attempt_parameter_order`.
 
-1. `ra_deg`, `dec_deg` in affine-equivalent degrees relative to the tangent-plane basis.
-2. `u0` in Einstein-radius units (dimensionless).
-3. `t0_jyear_tcb` in TCB Julian years.
-4. `tE_year` in Julian years.
-5. `piEN`, `piEE` (dimensionless).
-6. `pmra`, `pmdec` in mas per Julian year, with `pmra` including the cosine of declination.
-7. `parallax_mas`, `thetaE_mas` in mas.
+- `ra_deg`, `dec_deg` in affine-equivalent degrees relative to the tangent-plane basis.
+- `u0` in Einstein-radius units (dimensionless).
+- `t0_jyear_tcb` in TCB Julian years.
+- `tE_year` in Julian years.
+- `piEN`, `piEE` (dimensionless).
+- `pmra`, `pmdec` in mas per Julian year, with `pmra` including the cosine of declination.
+- `parallax_mas`, `thetaE_mas` in mas.
 
 The main fitted `t0` is in TCB JD minus 2450000, and the main fitted `tE` is in days. New single-source CSVs use the current header, and appending to an older single-source CSV preserves its original columns.
 
