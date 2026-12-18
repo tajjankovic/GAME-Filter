@@ -19,7 +19,7 @@ import time
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pilot_config import BASELINE, BASELINE_PATH, load_config
-from result_schema import RESULT_COLUMNS
+from result_schema import LEGACY_RESULT_COLUMNS, RESULT_COLUMNS, csv_result
 
 os.environ.setdefault("XLA_FLAGS", "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1")
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -99,7 +99,7 @@ class Observation:
     w_5p: np.ndarray
     bs_fit: np.ndarray
     catalogue_x: np.ndarray
-    n_transits_used: int | None = None
+    transit_ids: np.ndarray | None = None
 
 class MissingParameters(ValueError):
     pass
@@ -174,13 +174,13 @@ def read_observations(path, parameters, row_group=None, source_id=None):
     bs = -east[:, None]*p0 - north[:, None]*q0 + (a["obs_time_bary_corr"]/AU_LIGHT_TIME_NS)[:, None]*r0
     x = np.array([p["ra"], p["dec"], .001, p["refEpoch"], 1., .001, .001,
                   p["pmra"], p["pmdec"], p["parallax"], 0.])
-    n_transits_used = None
+    transit_ids = None
     if "transitId" in table.column_names:
-        transit_ids = table["transitId"]
-        if pa.types.is_integer(transit_ids.type) and transit_ids.null_count == 0:
-            n_transits_used = len(transit_ids.unique())
+        column = table["transitId"]
+        if pa.types.is_integer(column.type) and column.null_count == 0:
+            transit_ids = column.to_numpy()
     return Observation(sid, p["lc_id"], path, p, t_obs, a["theta"], a["w"], a["wError"],
-                       a["wDiff"], a["w_5p"], bs, x, n_transits_used)
+                       a["wDiff"], a["w_5p"], bs, x, transit_ids)
 
 
 def model_prediction(tobs, phi, bsfit, photo, external):
@@ -607,6 +607,25 @@ def optimize_(minimizer, lc, muwe_true, x0, bounds, t_obs, x_obs, phi_obs,
 
 
 
+def fit_summary(result, detail, transit_ids):
+    selected = result['selected_attempt']
+    if selected == 0:
+        start = detail['initial_diagnostics']['x']
+        iterations = 0
+    else:
+        start = detail['planned_starts'][selected - 1]
+        attempt = next(row for row in detail['attempts'] if row['number'] == selected)
+        iterations = attempt.get('iterations')
+
+    n_transits_used = None
+    if transit_ids is not None:
+        ids = np.asarray(transit_ids)
+        if ids.shape == (result['n_ccd'],) and ids.dtype.kind in 'iu':
+            n_transits_used = len(np.unique(ids))
+    return dict(n_transits_used=n_transits_used, restarts=max(result['attempts'] - 1, 0),
+                iterations=iterations, selected_start=list(map(float, start)))
+
+
 def fit_source(data, settings, microlensing=True, policy=BASELINE):
     settings.validate()
     started = time.monotonic()
@@ -693,6 +712,7 @@ def fit_source(data, settings, microlensing=True, policy=BASELINE):
                   optimizer_coordinates='source-position offsets in mas; other units unchanged',
                   convergence_rule='projected-gradient infinity norm in optimiser coordinates <= gtol',
                   legacy_l2_threshold=l2_error_lim)
+    row.update(fit_summary(row, detail, getattr(data, 'transit_ids', None)))
     return row, detail, prediction
 
 
@@ -719,11 +739,15 @@ def append_results(path, results):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+", newline="") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        handle.seek(0)
+        fields = tuple(next(csv.reader(handle), RESULT_COLUMNS))
+        if fields not in (RESULT_COLUMNS, LEGACY_RESULT_COLUMNS):
+            raise ValueError(f"Unrecognized results header in {path}")
         handle.seek(0, os.SEEK_END)
-        writer = csv.DictWriter(handle, fieldnames=RESULT_COLUMNS)
+        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore')
         if handle.tell() == 0:
             writer.writeheader()
-        writer.writerows([{key: json_safe(value) for key, value in row.items()} for row in results])
+        writer.writerows(csv_result(json_safe(row)) for row in results)
         handle.flush()
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 

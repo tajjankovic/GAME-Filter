@@ -21,7 +21,7 @@ import time
 import zlib
 
 from pilot_config import load_config
-from result_schema import RESULT_COLUMNS
+from result_schema import RESULT_COLUMNS, csv_result
 
 ROOT = Path(__file__).resolve().parent
 MIB = 1024**2
@@ -89,19 +89,6 @@ def read_rows(path):
         return list(csv.DictReader(stream))
 
 
-def fit_summary(result, detail, n_transits_used):
-    selected = result['selected_attempt']
-    if selected == 0:
-        start = detail['initial_diagnostics']['x']
-        iterations = 0
-    else:
-        start = detail['planned_starts'][selected - 1]
-        attempt = next(row for row in detail['attempts'] if row['number'] == selected)
-        iterations = attempt.get('iterations')
-    return dict(n_transits_used=n_transits_used, restarts=max(result['attempts'] - 1, 0),
-                iterations=iterations, selected_start=json.dumps(list(map(float, start)), allow_nan=False))
-
-
 def worker():
     """Execute one source in an isolated process."""
     request = json.load(sys.stdin)
@@ -128,7 +115,6 @@ def worker():
             else:
                 settings = model.Settings.from_config(policy)
                 result, detail, _ = model.fit_source(data, settings, policy=policy)
-                result.update(fit_summary(result, detail, data.n_transits_used))
                 if not policy['record_attempts']:
                     detail = None
         except model.MissingParameters as exc:
@@ -209,13 +195,13 @@ def export(db, output, policy, mode, budget):
     parquet = pq.ParquetWriter(attempt_tmp, schema, compression='zstd') if attempts else None
     try:
         with scratch.open('w', newline='') as stream:
-            fields = ('run_id', *RESULT_COLUMNS, 'n_transits_used', 'restarts', 'iterations', 'selected_start')
+            fields = ('run_id', *RESULT_COLUMNS)
             writer = csv.DictWriter(stream, fieldnames=fields, extrasaction='ignore')
             writer.writeheader()
             for sid, raw in db.execute('SELECT source_id, payload FROM results ORDER BY source_id'):
                 payload = json.loads(zlib.decompress(raw) if isinstance(raw, bytes) else raw)
                 result = payload['result']
-                writer.writerow(dict(result, run_id=output.name, sourceId=sid))
+                writer.writerow(dict(csv_result(result), run_id=output.name, sourceId=sid))
                 counts[result['status']] += 1
                 peak = max(peak, payload.get('peak_worker_rss_bytes', 0))
                 worker_seconds += payload.get('worker_seconds', 0.)
