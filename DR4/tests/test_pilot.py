@@ -1,0 +1,103 @@
+import copy
+import csv
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+import zlib
+
+import numpy as np
+import pyarrow.parquet as pq
+
+from pilot_config import BASELINE, load_config
+from prepare_public_epochs import exact_id, read_catalogue_csv
+from run_public_filter import export, main
+
+
+class ConfigTests(unittest.TestCase):
+    def test_batch_cli_defaults_to_no_wall_time_limits(self):
+        argv = ['run_public_filter.py', 'input', 'output', '--config', 'baseline.json',
+                '--workers', '1', '--worker-memory-mib', '4096', '--max-output-bytes', '16777216']
+        with patch('sys.argv', argv), patch('run_public_filter.run') as run:
+            main()
+        args = run.call_args.args[0]
+        self.assertIsNone(args.seconds)
+        self.assertIsNone(args.source_seconds)
+
+    def load(self, config):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'test.json'
+            path.write_text(json.dumps(config))
+            return load_config(path)
+
+    def test_reference_requires_trace_and_all_starts(self):
+        config = copy.deepcopy(BASELINE)
+        config['purpose'] = 'reference'
+        with self.assertRaisesRegex(ValueError, 'early stopping disabled'):
+            self.load(config)
+        config['stopping']['mode'] = 'disabled'
+        config['record_attempts'] = False
+        with self.assertRaisesRegex(ValueError, 'require attempt recording'):
+            self.load(config)
+        config['record_attempts'] = True
+        self.assertEqual(self.load(config), config)
+
+    def test_ordered_start_list_is_independent_of_bounds(self):
+        from Minimizer_code.minimize_one_example import distributed_retry_seeds, make_bounds
+
+        class Observations:
+            t_obs = np.array([2014., 2020.])
+
+        config = copy.deepcopy(BASELINE)
+        config['purpose'] = 'tuning'
+        starts = config['starts']
+        del starts['axes']
+        ordered = [dict(u0=-.01, piEN=0., piEE=.01), dict(u0=.1, piEN=.1, piEE=0.)]
+        starts.update(scheme='ordered', max_retries=2, ordered=ordered)
+        config['bounds']['u0'] = [-60., 60.]
+        config = self.load(config)
+        bounds = make_bounds(Observations(), config)
+        self.assertEqual(distributed_retry_seeds(bounds, 1, 123, config), ordered[:1])
+        self.assertEqual(distributed_retry_seeds(bounds, 2, 456, config), ordered)
+        self.assertEqual(float(bounds[1][2]), 60.)
+
+
+class FormatTests(unittest.TestCase):
+    def test_catalogue_csv_preserves_exact_id_and_signed_parallax(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'catalogue.csv'
+            path.write_text('source_id,ra,dec,pmra,pmdec,parallax,ref_epoch\n'
+                            '3001365756817616640,14,24,2,4,-1,2017.5\n')
+            sid = exact_id('3001365756817616640')
+            catalogue = read_catalogue_csv(path, [sid])
+            self.assertEqual(catalogue[sid]['parallax'], -1.)
+            with self.assertRaises(ValueError):
+                exact_id(float(sid))
+
+    def test_export_keeps_source_results_and_attempt_trace_separate(self):
+        sid = 3001365756817616640
+        start = [2., 4., .005, 2017.5, 1., .01, 0., 0., 0., -.2, 1.]
+        payload = dict(result=dict(status='converged', u0=.3, chi2=5., elapsed_seconds=1.),
+                       detail=dict(initial_diagnostics=dict(x=start, MUWE=2., L2_error=.2, projected_gradient_inf=.1),
+                                   initial_chi2=20., retry_seed=sid, stop_reason='early_stop_muwe_gradient',
+                                   planned_starts=[start, start],
+                                   search_envelope={'lower': ['-Infinity']*11, 'upper': ['Infinity']*11},
+                                   attempts=[dict(number=1, initial_parameters=start, final_parameters=start,
+                                                  status='completed', chi2=5., function_evaluations=3)]))
+        with tempfile.TemporaryDirectory() as directory, sqlite3.connect(':memory:') as db:
+            root = Path(directory)
+            db.execute('CREATE TABLE results (source_id INTEGER, payload TEXT)')
+            db.execute('INSERT INTO results VALUES (?,?)', (sid, zlib.compress(json.dumps(payload).encode())))
+            result = export(db, root, BASELINE, 'fit', 2**20)
+            self.assertEqual(result['counts'], {'converged': 1})
+            with (root/'results.csv').open() as stream:
+                row, = csv.DictReader(stream)
+            self.assertEqual(row['sourceId'], str(sid))
+            self.assertNotIn('final_parameters', row)
+            table = pq.read_table(root/'diagnostics/attempts.parquet')
+            self.assertEqual(table['sourceId'].to_pylist(), [sid]*3)
+            self.assertEqual(table['status'].to_pylist(), ['initial_model', 'completed', 'not_run'])
+            self.assertEqual(table['chi2'].to_pylist(), [20., 5., None])
+            self.assertEqual(table['final_parameters'].to_pylist(), [start, start, None])

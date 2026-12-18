@@ -1,5 +1,7 @@
 # GAME-Filter
 
+The [Gaia DR4 epoch-astrometry pilot](DR4/README.md) has its own setup and usage instructions.
+
 <div id="top"></div>
 <!--
 *** README template is from: https://github.com/othneildrew/Best-README-Template
