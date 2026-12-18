@@ -1,0 +1,210 @@
+{
+  "release_tag": "dr4-pilot-v1.1",
+  "code_commit": "f20fe92568879d1052d090b7e9730fefeb9a2370",
+  "provenance": "public Gaia DR4",
+  "epoch_solution_id": "2888461026632663040",
+  "source_count": 40,
+  "fit_environment": {
+    "python": "3.11.18",
+    "packages": {
+      "numpy": "1.26.4",
+      "scipy": "1.12.0",
+      "astropy": "6.1.7",
+      "pyarrow": "14.0.2",
+      "jax": "0.4.25",
+      "jaxlib": "0.4.25",
+      "jaxopt": "0.8.3",
+      "jaxtromet": "0.9.1"
+    }
+  },
+  "cpu_workers": 32,
+  "numerical_threads_per_worker": 1,
+  "wall_limit_seconds": null,
+  "source_wall_limit_seconds": null,
+  "fit_started_utc": "2026-12-18T12:53:54.885988+00:00",
+  "epoch_fits": {
+    "4511290951726598656": {
+      "sha256": "8796029bcacd6d526f94ae041b2a647fa3424e3a67fd000aff3ba5521bb01770",
+      "downloaded_utc": "2026-12-18T12:27:07.640616+00:00"
+    },
+    "5254312773454650880": {
+      "sha256": "f6b5460246212de42433808cd5f96022f04824efd3b4491dbedd2d93b18f0c6e",
+      "downloaded_utc": "2026-12-18T12:27:17.570559+00:00"
+    },
+    "4055680099471023616": {
+      "sha256": "0cfcbe09d65c9253eebcd5b6de7b5243fce587d4897fe164d8a6323d74fbc278",
+      "downloaded_utc": "2026-12-18T12:27:30.094982+00:00"
+    },
+    "5968055622725412736": {
+      "sha256": "53f820adf533b6b049b4a15fa2d72ca079a01b340bb34e9045fe58451e1a2209",
+      "downloaded_utc": "2026-12-18T12:27:55.632162+00:00"
+    },
+    "5842035376687579904": {
+      "sha256": "9acc342a0c4b7ebb3b8dbc79ed8df2079e244e133124f8a700a2081e78190f3c",
+      "downloaded_utc": "2026-12-18T12:28:09.515543+00:00"
+    },
+    "5948442053272048128": {
+      "sha256": "07e319e8938229cc9f962a1feecb152c7900d9315cfed9f1f59bb7640af96102",
+      "downloaded_utc": "2026-12-18T12:28:32.420668+00:00"
+    },
+    "4042375841302532608": {
+      "sha256": "9578889c6d22fd7b581040acf872d3711d70f44c593a67aaeab20f9da62b929d",
+      "downloaded_utc": "2026-12-18T12:28:55.232284+00:00"
+    },
+    "6059816980526317568": {
+      "sha256": "623c3c9cf092ab70b3db2b433ae8b9d9ff9bf7758aea5f8d55790fc791a8072b",
+      "downloaded_utc": "2026-12-18T12:29:08.159677+00:00"
+    },
+    "4504428594756839168": {
+      "sha256": "f21a9cba58c7bae2416f2ad797cdf14fd2353a43a5179d855dc3e97f535487b7",
+      "downloaded_utc": "2026-12-18T12:29:27.015576+00:00"
+    },
+    "5844150317358889472": {
+      "sha256": "f25623798270cdec581819c2641cb3ef051763ab0da7b0be411a0cebd1be9324",
+      "downloaded_utc": "2026-12-18T12:29:27.116135+00:00"
+    },
+    "5875135933776457472": {
+      "sha256": "531974d96aeb37538320ce2394a4efdf0ef1237801eb6ed7e50ba9e6d51f1bf0",
+      "downloaded_utc": "2026-12-18T12:31:01.991524+00:00"
+    },
+    "4090441747947769856": {
+      "sha256": "7e9aa5c59ba02d87a762eaf0890b1596ceee67cb5344f40f8e8cfcb9814e327f",
+      "downloaded_utc": "2026-12-18T12:31:29.635168+00:00"
+    },
+    "5960436492524877440": {
+      "sha256": "323e78110198d6a11e20f673f38ee511142c59bd3fbad2563278ff533fc3853c",
+      "downloaded_utc": "2026-12-18T12:31:47.044595+00:00"
+    },
+    "4047445345791704576": {
+      "sha256": "9d2c79fb30b12991510c564f4e3d7245c454c9befc1ff9c3ad5091a149f9968d",
+      "downloaded_utc": "2026-12-18T12:32:11.666779+00:00"
+    },
+    "4042534338400120704": {
+      "sha256": "fe2ec18bf53109d4f5d58a2c1d9e633dfb45bbdc6e2d6ebd513e05b5cf10fcb1",
+      "downloaded_utc": "2026-12-18T12:32:40.309956+00:00"
+    },
+    "4101936454863286528": {
+      "sha256": "f8fd062200cb720895955a9c1519831c158e509a3472a9cdd7c4f6531b3680fb",
+      "downloaded_utc": "2026-12-18T12:33:07.114652+00:00"
+    },
+    "4043405529565027072": {
+      "sha256": "52c66f082e571997fab86f14146ee52c86d27cc6c2f2f66e307487d47d0e249f",
+      "downloaded_utc": "2026-12-18T12:33:25.652990+00:00"
+    },
+    "5892248423489188352": {
+      "sha256": "92c86de71f7dcf4640dc7afb0f1298718e548a09dcd62f86e239af720059beb9",
+      "downloaded_utc": "2026-12-18T12:33:38.575108+00:00"
+    },
+    "4061275548455342080": {
+      "sha256": "8d22a3f599df6b92e0c3e0d3c12a5f70faaf1f89480bc278e1c7a6a4b784398e",
+      "downloaded_utc": "2026-12-18T12:33:48.638074+00:00"
+    },
+    "4286808786609109248": {
+      "sha256": "a1ca5d35ad2d14220b7eea9768a5f7cbe3226bdcd32a2c34cb3a16ee7515249f",
+      "downloaded_utc": "2026-12-18T12:33:48.735818+00:00"
+    },
+    "4105566080167158400": {
+      "sha256": "ef5b0968ae76c94f733a90c0f9cf5e27595a0f8bd901bd2b05d4baae9a9973ce",
+      "downloaded_utc": "2026-12-18T12:35:07.024189+00:00"
+    },
+    "2032454944878107008": {
+      "sha256": "e707965e1cdf5be9d6c78bb70b1932cefadaabb3c0c8c079b09c0f80150c234f",
+      "downloaded_utc": "2026-12-18T12:35:31.283264+00:00"
+    },
+    "5933602292790808832": {
+      "sha256": "a421771512ed70d89bf588ef1e78fc200e288fbde5c4ab3a141b5b7ef71c4b3b",
+      "downloaded_utc": "2026-12-18T12:35:49.491950+00:00"
+    },
+    "4063274980285952384": {
+      "sha256": "53784ff0fe00cee1978c6d132087484ccbb4e0796a3f4d916e885c0754c7bc17",
+      "downloaded_utc": "2026-12-18T12:36:06.432528+00:00"
+    },
+    "4063956746285804160": {
+      "sha256": "931dd552171032d6045cf946eb6ca75fc7fcdcf1fe93645d0177e53eff7c8be2",
+      "downloaded_utc": "2026-12-18T12:36:35.514166+00:00"
+    },
+    "4037125157950806912": {
+      "sha256": "57231ae694b6ee594f615e37ae8717ad5c23e9f6c3818cdd028ae2d7a2d49649",
+      "downloaded_utc": "2026-12-18T12:36:56.571817+00:00"
+    },
+    "4064847449411005440": {
+      "sha256": "d50079c0606f0e73cf5afcb34277830cf69af0764b154f37dc069834b3a4b1dd",
+      "downloaded_utc": "2026-12-18T12:37:20.411275+00:00"
+    },
+    "4154403599207674752": {
+      "sha256": "6a729ba00b3de83648b525b67f918dbd44d189593010b7f92d995ebeb4d16a93",
+      "downloaded_utc": "2026-12-18T12:37:40.956269+00:00"
+    },
+    "4258018933600303616": {
+      "sha256": "3772c63807231462444d5537c3bbd50fb5d2e77269fa144b7e3cc66821547bf2",
+      "downloaded_utc": "2026-12-18T12:37:57.243550+00:00"
+    },
+    "4052272339270449024": {
+      "sha256": "9e8d2d43af1d3e6e51fa06688da4fb6dd8bee736f8e931751e87e66d295be783",
+      "downloaded_utc": "2026-12-18T12:37:57.303110+00:00"
+    },
+    "4062753532807583232": {
+      "sha256": "d72e63cf350d4dd23f9346de60b4a9cc03fe51288a5784e0baf59c18865512fe",
+      "downloaded_utc": "2026-12-18T12:39:20.490891+00:00"
+    },
+    "4108020361965432064": {
+      "sha256": "207aadaffa011a009493e4c16e131cf2d78e33d65ad98b44bfef49deeab6d4cd",
+      "downloaded_utc": "2026-12-18T12:39:43.093056+00:00"
+    },
+    "4312527291313036800": {
+      "sha256": "7321f354e61465e4e8897e0d7d2a0e62cfc4a1081fae82a6346865bd175dc2fa",
+      "downloaded_utc": "2026-12-18T12:39:55.138668+00:00"
+    },
+    "4117234303750068480": {
+      "sha256": "ac017ab4fa651ae448743b8eabc56620ef3d272acf462d6d748396f54a104798",
+      "downloaded_utc": "2026-12-18T12:40:12.966895+00:00"
+    },
+    "4057351498833195520": {
+      "sha256": "cbf74cbe57a0dbe50f3cedbd9f1c0f3ca8dfb06dfca19dde61ead30ded95fed0",
+      "downloaded_utc": "2026-12-18T12:40:29.147571+00:00"
+    },
+    "5857811616200616960": {
+      "sha256": "0d9cb84dfddb6fdff71fab66b570ae83c4ba9ee3f349725bdc178eb55c14942b",
+      "downloaded_utc": "2026-12-18T12:40:53.829320+00:00"
+    },
+    "2047317043493139200": {
+      "sha256": "e70ada97b59a8690837d81c69f59f07a3cd13ef40eb1ce18fa8fa6be33048344",
+      "downloaded_utc": "2026-12-18T12:41:13.110658+00:00"
+    },
+    "4049253522832803840": {
+      "sha256": "afbf4cac54dd3be2340ba118316078cd401acecd3256899b06358cee293a2e31",
+      "downloaded_utc": "2026-12-18T12:41:41.009396+00:00"
+    },
+    "4064704105052412544": {
+      "sha256": "ed34352ab91e922b182d6349f00be6951014f8bb2abf277e9ae1fc9f3a6d2b1b",
+      "downloaded_utc": "2026-12-18T12:42:11.092550+00:00"
+    },
+    "4065785955602043264": {
+      "sha256": "1cf0ec3017ce68de22726d2af0db680d24fbf2952a2427f3db11d783b23558f3",
+      "downloaded_utc": "2026-12-18T12:42:11.159447+00:00"
+    }
+  },
+  "files_sha256": {
+    "README.md": "4243d9b5b72be4c1f1e002675ff09a8934107bb0a54d2c05bd73788e130313eb",
+    "input/dataset_manifest.json": "f60ad98a5c45f9613321d72486e85b44a7302b016efa927c59ed94a01c3be726",
+    "input/epochs/part-00001.parquet": "b6abeecb40648a9b038e2baf06b6ec2b9b4254af206bbb897f28cc8756f8c527",
+    "input/params.csv": "00cabc146b8854849faba85427d701dc42d4b68c588d9833c097f5fcc054d929",
+    "input/source_index.csv": "47a7b4be2a495a642ab4cf250d1a78ad5fc1ea5c092414a537d3b4b67a02944e",
+    "reference/attempts.parquet": "d8f3eebb3428e4865c5819c808fb4f4298cd98cc197565f66fdce761fad6d71c",
+    "reference/results.csv": "9d6f7563fc1e17b4ca6e1104f20d6bd9790c9de523048e0b4ab01f33017137a3",
+    "reference/retained_ccds.parquet": "876db097b64464adeb1d8066dcbad209125808d358b883721bbb13b9c628a7fa",
+    "sources.csv": "fd6847feabdfb71271c3caf04123370a273ae77dfc5d04c246f222b485484ebf"
+  },
+  "baseline_config": {
+    "path": "DR4/configs/v14_baseline.json",
+    "sha256": "177420858238b5068df95d92eabc4e0dda677b176b84f698f0cb9c4f925e0a0a"
+  },
+  "source_groups": {
+    "priority": 20,
+    "random": 20
+  },
+  "selection_seed": 20261218,
+  "catalogue_reference_epoch_tcb_jyear": 2017.5,
+  "retained_ccd_count": 24448,
+  "prepared_data_manifest": "input/dataset_manifest.json"
+}

@@ -1,0 +1,58 @@
+{
+  "provenance": "public Gaia DR4",
+  "frame": "ICRS local tangent plane",
+  "time_scale": "TCB",
+  "time_origin_jd": 2455197.5,
+  "angle_unit": "deg",
+  "position_unit": "mas",
+  "obs_time_tcb_location": "Gaia",
+  "time_unit": "ns",
+  "barycentric_correction": "stored separately; add once in the v14 model time",
+  "epoch_solution_id": "2888461026632663040",
+  "schema_version": 1,
+  "layout": "shards",
+  "created_utc": "2026-12-18T12:52:33.217621+00:00",
+  "dataset_id": "prepared",
+  "n_sources": 40,
+  "counts": {
+    "n_transits": 3080,
+    "n_ccd_total": 30800,
+    "n_ccd": 24448,
+    "n_rejected_agis": 6352,
+    "n_rejected_missing_agis_flag": 0,
+    "n_rejected_missing_or_nonfinite": 0,
+    "n_rejected_nonpositive_error": 0
+  },
+  "source_statuses": {
+    "ready": 40
+  },
+  "parquet_bytes": 1559350,
+  "parquet_sha256": {
+    "epochs/part-00001.parquet": "b6abeecb40648a9b038e2baf06b6ec2b9b4254af206bbb897f28cc8756f8c527"
+  },
+  "units": {
+    "elapsedNanoSecs": "ns",
+    "obs_time_bary_corr": "ns",
+    "theta": "deg",
+    "w": "mas",
+    "wError": "mas",
+    "w_5p": "mas",
+    "wDiff": "mas",
+    "refEpoch": "TCB Julian year",
+    "pmra": "mas/Julian year",
+    "pmdec": "mas/Julian year"
+  },
+  "observed_mask": "used_by_agis_al and valid time, finite model inputs and positive formal AL error",
+  "limits": {
+    "output_bytes": 67108864,
+    "sources_per_shard": 1000,
+    "rows_per_shard": 500000,
+    "bytes_before_compression_per_shard": 134217728
+  },
+  "params_sha256": "00cabc146b8854849faba85427d701dc42d4b68c588d9833c097f5fcc054d929",
+  "index_sha256": "47a7b4be2a495a642ab4cf250d1a78ad5fc1ea5c092414a537d3b4b67a02944e",
+  "catalogue_sha256": "40a2276e790396d6852f7f02cddbdc380cd66931ccb22318823adc0ab43c4af7",
+  "converter_sha256": "84a6dd276343a78876507c5c86c7260410c4e9b554b3d9c4c815e5ff5fc25584",
+  "baseline_sha256": "757a38cf1f4325e2ba7b49bf187021c988308815551de8411fa5838a7b27374e",
+  "archive_reader_sha256": "1761455c4b25db3fd66d6c955ef35135565d8fcddd51d857a6db80d47e5584be"
+}
