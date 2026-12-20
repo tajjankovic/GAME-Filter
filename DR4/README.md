@@ -2,6 +2,23 @@
 
 This pilot fits point-lens microlensing models to public Gaia DR4 along-scan CCD astrometry. The baseline uses the AGIS along-scan usage flag, formal CCD uncertainties, both Gaia parallax factors and the barycentric time correction. Start with the [40-source CU7 reference example](examples/cu7_reference_40/) to run the fitter on prepared data.
 
+## Main files
+
+The paths below are relative to `DR4/`. The [`Minimizer_code/` at the repository root](../Minimizer_code/) contains the original mock-data scripts. For public DR4 fits, use [`DR4/Minimizer_code/`](Minimizer_code/).
+
+| File | What it does |
+| --- | --- |
+| [`prepare_public_epochs.py`](prepare_public_epochs.py) | Converts a Gaia catalogue and epoch-astrometry FITS files into inputs for the batch runner. |
+| [`run.sh`](run.sh) and [`run_public_filter.py`](run_public_filter.py) | Launch and manage batch validation or fitting. |
+| [`Minimizer_code/minimize_one_example.py`](Minimizer_code/minimize_one_example.py) | Contains `make_observations` and `fit_source` for direct, in-memory fitting. |
+| [`conversion/add_catalogue_residuals.py`](conversion/add_catalogue_residuals.py) | Its `predict_al` function computes the catalogue prediction `w_5p`. The residual is the observed position minus this prediction. |
+| [`result_schema.py`](result_schema.py) | Defines the 21 columns in the fit results table. |
+| [`pilot_config.py`](pilot_config.py) | Loads and validates the run configuration. |
+| [`configs/v14_baseline.json`](configs/v14_baseline.json) | Sets the bounds, starting points, and early stopping used in the CU7 reference fits. |
+| [`configs/v14_all_starts.json`](configs/v14_all_starts.json) | Uses the same fit settings with early stopping disabled. |
+| [`examples/cu7_reference_40/`](examples/cu7_reference_40/) | Provides prepared data, reference results, and instructions to reproduce the 40 fits. |
+| [`tests/`](tests/), [`Minimizer_code/test_*.py`](Minimizer_code/), and [`requirements-real-data.txt`](requirements-real-data.txt) | Provide the test suites and installation dependencies. |
+
 ## Setup and tests
 
 Use Linux and Python 3.11. From this directory, create an isolated environment and run both test suites. Keep the repository layout when running the tests so the legacy-model comparison can read the original minimizer at the repository root.
@@ -44,6 +61,16 @@ Audit the prepared measurements and catalogue prediction with `--mode validate`,
 ```
 
 The baseline uses the CPU and runs one fit from the initial guesses and up to 30 more fits from different starting points. The additional starts vary `u0`, `piEE`, and `piEN` and are shuffled reproducibly using the source ID. Each fit reuses the residual-derived starting guesses for `t0`, `tE`, and `thetaE`, which can change during optimization. All five source astrometric parameters are free, including signed parallax. The search stops early if it has a solution with MUWE below 1.1 and a projected gradient at or below the configured tolerance. It reports the lowest-MUWE solution among the unoptimized starting model and the attempted fits.
+
+The baseline uses these lens-parameter bounds:
+
+| Parameter | Allowed range |
+| --- | --- |
+| `u0` | `0.005 ≤ abs(u0) ≤ 50`. Each fit stays on the sign of its starting value. |
+| `t0` | From 1.5 Julian years before the first corrected CCD time to 1.5 Julian years after the last. |
+| `tE` | 1–3,000 days. |
+| `piEE`, `piEN` | −100 to +100 for each component. |
+| `thetaE` | At least 0 mas, with no upper bound. |
 
 The run manifest records the configuration, input identity, Git commit when available, code file checksums, software versions, and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
 
@@ -93,7 +120,21 @@ The fit-mode `results.csv` and the result returned by `fit_source` cover the sam
 | `iterations`, `restarts` | Iterations of the selected optimizer call and calls after the first fit. Iterations are zero when the unoptimized starting model is selected. |
 | `n_transits_used`, `n_ccd` | Distinct transits and retained CCD measurements. The transit count is blank when transit IDs are unavailable. |
 | `selected_start` | The 11 starting values of the selected fit, in the same order and units as the fitted columns above. A list in memory and a JSON array in CSV. |
-| `status` | Fit, skip, or failure status. Convergence is based on the projected gradient. Unavailable fit values are blank. |
+| `status` | Outcome for the source. Unavailable fit values are blank. |
+
+Fit results use the following status values:
+
+| Status | Meaning |
+| --- | --- |
+| `converged` | The selected solution meets the configured projected-gradient tolerance. |
+| `not_converged` | The selected solution exceeds that tolerance. Fit values are still reported. |
+| `skipped_missing_parameters` | The worker skipped the source because required catalogue astrometry or tangent-point values were missing or non-finite. |
+| `error` | An exception prevented the worker from returning a fit. |
+| `source_timeout` | The worker reached the optional per-source wall-time limit. |
+| `worker_error` | The worker process exited with an error. |
+| `missing_parameters` | Input preparation found missing required astrometry. No fit was run. |
+| `insufficient_ccd` | Input preparation retained 1 to 11 CCD measurements. No fit was run. |
+| `no_usable_ccd` | Input preparation retained zero CCD measurements. No fit was run. |
 
 Run IDs, code and environment information, settings and aggregate timings are recorded
 in the run manifest. With `record_attempts` enabled, `diagnostics/source_diagnostics.csv`
