@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "bounds": {
+    "t0_padding_years": 1.5,
+    "tE_days": [1.0, 3000.0],
+    "abs_u0": [0.005, 50.0],
+    "max_abs_pi_component": 100.0,
+    "log_pi_floor": -30.0
+  },
+  "search": {
+    "seed_offsets": [0, 20261223],
+    "trials_per_search": 16384,
+    "abs_u0_start": 1.0,
+    "duration_breaks_days": [10.0, 60.0, 300.0],
+    "min_parallax_start": 0.001,
+    "focused_tE_days": [10.0, 800.0],
+    "focused_pi_magnitude": [0.002, 2.0],
+    "t0_visit_radius_tE": 2.0,
+    "separation": [0.4, 0.65, 0.3]
+  },
+  "solver": {
+    "maxiter": 500,
+    "maxfun": 15000,
+    "maxls": 40,
+    "gtol": 1e-6,
+    "ftol": 1e-11
+  }
+}

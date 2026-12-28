@@ -1,6 +1,11 @@
 # GAME-Filter
 
-For public Gaia DR4 epoch astrometry, start with the [DR4 setup and usage instructions](DR4/README.md) and the [40-source CU7 reference example](DR4/examples/cu7_reference_40/). The simulator and minimizer described below are the original mock-data workflow.
+For public Gaia DR4 epoch astrometry use the [DR4 v2 CPU fitter](DR4/README.md).
+Start with the [40-source CU7 example](DR4/examples/cu7_reference_40/). See the
+[method](DR4/METHOD.md), [benchmarks](DR4/BENCHMARKS.md) and [migration notes](CHANGELOG.md).
+
+The simulator and root-level `Minimizer_code/` below belong to the original mock-data workflow.
+The DR4 v2 fitter lives in `DR4/cpu_filter/`. No project-wide software licence has been selected for this candidate.
 
 <div id="top"></div>
 <!--
@@ -21,7 +26,6 @@ For public Gaia DR4 epoch astrometry, start with the [DR4 setup and usage instru
 [![Forks][forks-shield]][forks-url]
 [![Stargazers][stars-shield]][stars-url]
 [![Issues][issues-shield]][issues-url]
-  [![MIT License][license-shield]][license-url]
   [![LinkedIn][linkedin-shield]][linkedin-url] -->
 
 
@@ -63,7 +67,6 @@ For public Gaia DR4 epoch astrometry, start with the [DR4 setup and usage instru
     </li>
    <!-- <li><a href="#roadmap">Roadmap</a></li> -->
   <!--   <li><a href="#contributing">Contributing</a></li> -->
-  <!--   <li><a href="#license">License</a></li> -->
     <li><a href="#contact">Contact</a></li>
   </ol>
 </details>
@@ -205,15 +208,6 @@ Don't forget to give the project a star! Thanks again!
 
 
 
-<!-- LICENSE 
-## License
-
-Distributed under the MIT License. See `LICENSE.txt` for more information.
-
-<p align="right">(<a href="#top">back to top</a>)</p> -->
-
-
-
 <!-- CONTACT -->
 ## Contact
 
@@ -259,7 +253,6 @@ Bonnerot C., Lu W., 2020, Monthly Notices of the Royal Astronomical Society.
 
 <!-- Use this space to list resources you find helpful and would like to give credit to. I've included a few of my favorites to kick things off!
 
-* [Choose an Open Source License](https://choosealicense.com)
 * [GitHub Emoji Cheat Sheet](https://www.webpagefx.com/tools/emoji-cheat-sheet) -->
 
 
@@ -269,8 +262,6 @@ Bonnerot C., Lu W., 2020, Monthly Notices of the Royal Astronomical Society.
 <!-- https://www.markdownguide.org/basic-syntax/#reference-style-links 
 [contributors-shield]: https://img.shields.io/github/contributors/othneildrew/Best-README-Template.svg?style=for-the-badge
 
-[license-shield]: https://img.shields.io/github/license/othneildrew/Best-README-Template.svg?style=for-the-badge
-[license-url]: https://github.com/othneildrew/Best-README-Template/blob/master/LICENSE.txt
 [linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
 [linkedin-url]: https://linkedin.com/in/othneildrew
 [product-screenshot]: images/screenshot.png

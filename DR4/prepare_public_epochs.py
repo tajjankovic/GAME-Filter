@@ -25,7 +25,7 @@ FORMAT = {
     'time_scale': 'TCB', 'time_origin_jd': 2455197.5,
     'angle_unit': 'deg', 'position_unit': 'mas',
     'obs_time_tcb_location': 'Gaia', 'time_unit': 'ns',
-    'barycentric_correction': 'stored separately; add once in the v14 model time',
+    'barycentric_correction': 'stored separately; add once in the model time',
 }
 UNITS = {'obs_time_tcb': 'ns', 'obs_time_bary_corr': 'ns',
          'scan_pos_angle': 'deg', 'centroid_pos_al': 'mas', 'centroid_pos_error_al': 'mas'}

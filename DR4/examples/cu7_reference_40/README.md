@@ -1,6 +1,6 @@
 # Public Gaia DR4 reference example
 
-This example contains the prepared inputs and reference GAME Filter fits for 40 public Gaia DR4 sources. The reference fits use the 21-column output and the [baseline configuration](../../configs/v14_baseline.json) shipped with this example. Use the fits to check that your setup reproduces the same results on the same CCD measurements.
+This example contains the prepared inputs and reference GAME Filter fits for 40 public Gaia DR4 sources. The reference fits use the 21-column output and the [baseline configuration](../../configs/baseline.json) shipped with this example. Use the fits to check that your setup reproduces the same results on the same CCD measurements.
 
 ## Sources and files
 
@@ -14,36 +14,33 @@ This example contains the prepared inputs and reference GAME Filter fits for 40 
 | `input/dataset_manifest.json` | File checksums, epoch solution, units, timing and CCD selection |
 | `reference/results.csv` | 21-column fit table, one row per source |
 | `reference/source_diagnostics.csv` | Fit runtime, winning attempt, parameters that reached a limit, and solver message |
-| `reference/attempts.parquet` | Planned and completed starts, fitted vectors, scores and optimizer diagnostics |
+| `reference/attempts.parquet` | 1,280 completed optimizations with trial IDs, starting geometries, fitted parameters, χ², MUWE and optimizer counters |
 | `reference/retained_ccds.parquet` | Exact integer source and transit IDs and zero-based CCD slots for comparing input selection |
-| `reference/reference_manifest.json` | Code and configuration checksums, software versions, original epoch-file provenance and checksums for this example |
+| `reference/reference_manifest.json` | Input provenance, source selection, v2 configuration, software versions, code and file hashes |
 
-Read `source_id` and `sourceId` as decimal text or 64-bit integers. The epoch solution is `2888461026632663040`. The time scale is TCB with the published barycentric correction applied once. The tangent point comes from the epoch FITS. For six sources it differs from the catalogue position, by up to about 12 mas. The converter kept valid along-scan CCD measurements marked `used_by_agis_al`, with finite model inputs and positive formal uncertainties.
+Read `source_id` and `sourceId` as decimal text or 64-bit integers. The epoch solution is `2888461026632663040`. The time scale is TCB with the published barycentric correction applied once. The historical `v14` label in the input manifest identifies the original preparation convention. The tangent point comes from the epoch FITS. For six sources it differs from the catalogue position, by up to about 12 mas. The converter kept valid along-scan CCD measurements marked `used_by_agis_al`, with finite model inputs and positive formal uncertainties.
 
 ## Run the example
 
-From `DR4/` with the [pilot environment](../../README.md#setup-and-tests), run:
+Follow [the installation instructions](../../README.md#install-and-check). Run from `DR4/` using fresh destinations.
 
 ```bash
-example=examples/cu7_reference_40
-output=$(mktemp -d)
-./run.sh "$example/input" "$output/validation" --mode validate \
-  --config configs/v14_baseline.json --workers 1 \
-  --worker-memory-mib 4096 --max-output-bytes 67108864
-./run.sh "$example/input" "$output/fit" --mode fit \
-  --config configs/v14_baseline.json --workers 1 \
-  --worker-memory-mib 4096 --max-output-bytes 67108864
+./run.sh examples/cu7_reference_40/input check-40 --mode validate
+./run.sh examples/cu7_reference_40/input fit-40 --config configs/baseline.json --diagnostics
+python -m cpu_filter.check_example fit-40
 ```
 
-Compare by exact source ID. For a database run, start by matching the retained CCD keys and the per-source CCD and transit counts. Then compare MUWE and the fitted parameters. The `selected_attempt` field in `reference/source_diagnostics.csv` identifies the winning row in `reference/attempts.parquet`. Attempt 0 is the evaluated initial model, and attempt 1 is the first optimization. The saved start sequence is seeded by source ID. The main table reports `drac` and `ddec` in mas east and north of the epoch tangent point. Its `selected_start` uses the main table’s parameter order and units. The per-start Parquet file retains the solver’s internal order and units for debugging. See the [output schema and parameter units](../../README.md#outputs).
+The reference uses the native CPU implementation, one worker and the v2 baseline. All 40 sources have 32 completed refinements. The two groups describe source selection. A reference fit establishes what this implementation returned on these CCDs. It makes no claim that the event or the fitted parameters have been confirmed.
 
-With the recorded software versions, all deterministic results matched exactly. Run IDs and wall-clock measurements vary. For a different CPU or JAX version, use these initial checks for small numerical differences:
+## Compare results
 
-- Require exact source and retained CCD keys and exact CCD and transit counts.
-- Compare MUWE with absolute tolerance `1e-6` and zero relative tolerance.
-- For fitted lens parameters, use `abs(actual - reference) <= atol + 1e-5 × abs(reference)`. Use absolute tolerances of `1e-3` day for the difference in `t0` (with zero relative tolerance for that epoch), `1e-4` day for `tE`, `1e-5` mas for `thetaE`, and `1e-5` for `u0`, `piEE` and `piEN`.
+1. Check `sourceId`, `transitId` and `ccd_index` against `reference/retained_ccds.parquet`. The checker verifies every bundled file listed in the reference manifest, matches CCD keys to input row groups, and checks the new run's dataset manifest, baseline configuration and output hashes.
+2. Compare the source list, counts, fitted parameters and MUWE values by exact integer ID. Check `status` separately. `identical_results` reports byte equality of the main CSV. Timing differences in the diagnostics are expected.
+3. With `--diagnostics`, match `(sourceId, search, attempt)`. Search and attempt numbers are zero-based. `trial` is the Sobol row within a search. `selected` identifies the winning refinement. The checker reports changes of the selected trial or winning start. For a strict local comparison also compare both `attempts.parquet` files byte for byte.
 
-These tolerances are comparison targets. The reference was verified on the recorded CPU environment. If a column falls outside tolerance, check the package versions, start vectors and per-attempt MUWE. A changed winning start or convergence flag merits inspection, especially when two attempts have similar MUWE.
+The checker exits nonzero for an integrity error, mismatched counts, changed status, changed starts or winners, or a numerical difference above tolerance. MUWE and `MUWE_0` use an absolute tolerance of `1e-6`. The epoch `t0` uses `1e-3` day absolute tolerance. The remaining fitted parameters use `|difference| ≤ atol + 1e-5 × |reference|` with `atol` of `1e-4` day for `tE` and `1e-5` in the reported units otherwise. The program does not use a tolerance on runtime, iteration count or gradient norm.
+
+The pinned native and scalar builds reproduced the files on the test CPU. The NumPy-only backend and newer SciPy can select a different minimum, including when MUWE is nearly identical. Compare per-start scores before interpreting those cases. See [the measured differences](../../BENCHMARKS.md#portable-implementations).
 
 ## Gaia acknowledgement
 

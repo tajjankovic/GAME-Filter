@@ -2,24 +2,64 @@
   "provenance": "public Gaia DR4",
   "epoch_solution_id": "2888461026632663040",
   "source_count": 40,
-  "fit_environment": {
-    "python": "3.11.18",
-    "packages": {
-      "numpy": "1.26.4",
-      "scipy": "1.12.0",
-      "astropy": "6.1.7",
-      "pyarrow": "14.0.2",
-      "jax": "0.4.25",
-      "jaxlib": "0.4.25",
-      "jaxopt": "0.8.3",
-      "jaxtromet": "0.9.1"
-    }
+  "source_groups": {
+    "priority": 20,
+    "random": 20
   },
-  "cpu_workers": 8,
-  "numerical_threads_per_worker": 1,
-  "wall_limit_seconds": null,
-  "source_wall_limit_seconds": null,
-  "fit_started_utc": "2026-12-18T15:31:07.824388+00:00",
+  "selection_seed": 20261218,
+  "catalogue_reference_epoch_tcb_jyear": 2017.5,
+  "retained_ccd_count": 24448,
+  "prepared_data_manifest": "input/dataset_manifest.json",
+  "result_columns": [
+    "sourceId",
+    "drac",
+    "ddec",
+    "pmrac_source",
+    "pmdec_source",
+    "parallax",
+    "u0",
+    "t0",
+    "tE",
+    "piEE",
+    "piEN",
+    "thetaE",
+    "MUWE_0",
+    "MUWE",
+    "L2_error",
+    "iterations",
+    "restarts",
+    "n_transits_used",
+    "n_ccd",
+    "selected_start",
+    "status"
+  ],
+  "selected_start_parameter_order": [
+    "drac",
+    "ddec",
+    "pmrac_source",
+    "pmdec_source",
+    "parallax",
+    "u0",
+    "t0",
+    "tE",
+    "piEE",
+    "piEN",
+    "thetaE"
+  ],
+  "output_units": {
+    "drac": "mas east of the epoch tangent point",
+    "ddec": "mas north of the epoch tangent point",
+    "parallax": "mas",
+    "pmrac_source": "mas/Julian year",
+    "pmdec_source": "mas/Julian year",
+    "t0": "JD - 2450000 TCB",
+    "tE": "days",
+    "thetaE": "mas",
+    "u0": "dimensionless",
+    "piEN": "dimensionless",
+    "piEE": "dimensionless",
+    "elapsed_seconds": "s"
+  },
   "epoch_fits": {
     "4511290951726598656": {
       "sha256": "8796029bcacd6d526f94ae041b2a647fa3424e3a67fd000aff3ba5521bb01770",
@@ -182,104 +222,122 @@
       "downloaded_utc": "2026-12-18T12:42:11.159447+00:00"
     }
   },
+  "version": "dr4-pilot-v2.0.0",
+  "baseline_config": "configs/baseline.json",
+  "numerical_threads_per_worker": 1,
+  "fit_run": {
+    "completed_utc": "2026-12-28T10:29:08.764666+00:00",
+    "mode": "fit",
+    "dataset_manifest_sha256": "f60ad98a5c45f9613321d72486e85b44a7302b016efa927c59ed94a01c3be726",
+    "versions": {
+      "python": "3.11.18",
+      "numpy": "1.26.4",
+      "scipy": "1.12.0",
+      "pyarrow": "14.0.2"
+    },
+    "architecture": "x86_64",
+    "platform": "Linux",
+    "requested_backend": "native",
+    "backend": "native",
+    "config_sha256": "8710d934e059e020918c02fb72477091e2d4feca9141caef4fa82a8c114edd25",
+    "config": {
+      "schema_version": 2,
+      "bounds": {
+        "t0_padding_years": 1.5,
+        "tE_days": [
+          1.0,
+          3000.0
+        ],
+        "abs_u0": [
+          0.005,
+          50.0
+        ],
+        "max_abs_pi_component": 100.0,
+        "log_pi_floor": -30.0
+      },
+      "search": {
+        "seed_offsets": [
+          0,
+          20261223
+        ],
+        "trials_per_search": 16384,
+        "abs_u0_start": 1.0,
+        "duration_breaks_days": [
+          10.0,
+          60.0,
+          300.0
+        ],
+        "min_parallax_start": 0.001,
+        "focused_tE_days": [
+          10.0,
+          800.0
+        ],
+        "focused_pi_magnitude": [
+          0.002,
+          2.0
+        ],
+        "t0_visit_radius_tE": 2.0,
+        "separation": [
+          0.4,
+          0.65,
+          0.3
+        ]
+      },
+      "solver": {
+        "maxiter": 500,
+        "maxfun": 15000,
+        "maxls": 40,
+        "gtol": 1e-06,
+        "ftol": 1e-11
+      }
+    },
+    "code_sha256": {
+      "conversion/add_catalogue_residuals.py": "757a38cf1f4325e2ba7b49bf187021c988308815551de8411fa5838a7b27374e",
+      "cpu_filter/Makefile": "099dbdb22b25685275796ef78d61034a0c5679148f5a37723f3e826f4d74945c",
+      "cpu_filter/__init__.py": "59c4fcc989189e7df92cfec5118682d000b778d91f480ed53bb25ed86d80f6f3",
+      "cpu_filter/__main__.py": "27a44ea730347f7f069599adbb3ed5ff82c80a733bae75d832d01248f2f2f8b9",
+      "cpu_filter/check_example.py": "b93b494c2474c46aa0edc5c91d9b1ca097cf1a2c1413345833663fd02e191437",
+      "cpu_filter/config.py": "003808a462d3f22a4512ad174a0ae74f845b6469ce625768de45b64771f62b21",
+      "cpu_filter/libgame_cpu.so": "de7a85996138fbfcbdbb043d73caaff1e19886333371777ef2340ccd4ed1b719",
+      "cpu_filter/native.py": "631b6a99fe4f74ce2f7d989d3490b0f3601d1bdab8132e9c646637934150f204",
+      "cpu_filter/portable.py": "3b97048d6b9b902832443e152d858a48a3bacafb7dcf11c657110771c6d84ced",
+      "cpu_filter/profile.cpp": "89a4cf5e189fa4519806b66eb9a3cc92c1ac0293d7e0dbd469cb57023200705e",
+      "cpu_filter/public.py": "2b72077729276d147f97b6f37e5c97acb76d2440c39c9d9dbcddbcea734aedd5",
+      "cpu_filter/refine.cpp": "6413dc9bbc29e10dbb38bd769909f707b54f41c7eeb845b9aaeadc325b5d345c",
+      "cpu_filter/runner.py": "8c2f6465d043b546258f41b8a8b33a7f2f2c5ca0f107d8161d5933c2a6be54e4",
+      "cpu_filter/screen.cpp": "f499d240cdf8871f30cce0a3530ada9bd71b15297d2660ea2076dab59c52739e",
+      "cpu_filter/solver.py": "2a568ddcf3770d2edac0fc951892fbd3f9b690a94a2e7eaf04485644c2737b32",
+      "cpu_filter/test_cpu.py": "f1409c555b882ab00530b5f59d205a16171b7d59969fea389e536394e520c252",
+      "cpu_filter/test_release.py": "f37ec2a4a9f8a30460151545111927a98c635dfd404ec15db3d8a75cb684d4c0",
+      "cpu_filter/trials.cpp": "d0e8363b6396fce1a40dc196f0eca773a00a625c67f2845ffc4b003e97eb69ed",
+      "result_schema.py": "b795886495f21efac218351287a79b4dca3201ffd593b00c2a9346ebc2b8cffc"
+    },
+    "workers": 1,
+    "chunksize": 1,
+    "preload": false,
+    "diagnostics": true,
+    "status_counts": {
+      "converged": 40
+    },
+    "setup_s": 0.0031281360425055027,
+    "fit_and_write_s": 2.5046500579919666,
+    "cumulative_fit_seconds": 2.419902062509209,
+    "wall_s": 2.507778194034472,
+    "outputs": {
+      "results.csv": "846465edbeeaeb3be9f7143b0e5ad016618e389e1abb77b5f95e8d999eb5ced8",
+      "source_diagnostics.csv": "b701ec088d10daa43ad21b218c3201618447312cad683b4b989804d36efa01f3",
+      "attempts.parquet": "9fb904d0b37835648a4638ccbdd40b9a6ed269f5f53608b74c0adcb3ae6c91a0"
+    }
+  },
   "files_sha256": {
-    "README.md": "9eb11c4f6650a7fb154cbf9a909cad8fcf59344495c0ac8df6d6daf927453e80",
     "input/dataset_manifest.json": "f60ad98a5c45f9613321d72486e85b44a7302b016efa927c59ed94a01c3be726",
     "input/epochs/part-00001.parquet": "b6abeecb40648a9b038e2baf06b6ec2b9b4254af206bbb897f28cc8756f8c527",
     "input/params.csv": "00cabc146b8854849faba85427d701dc42d4b68c588d9833c097f5fcc054d929",
     "input/source_index.csv": "47a7b4be2a495a642ab4cf250d1a78ad5fc1ea5c092414a537d3b4b67a02944e",
-    "reference/attempts.parquet": "5cccb25c2b68e7533ad42fca776ceb4855b86758c0284e4ddfb6b0d099b21a4b",
-    "reference/results.csv": "235ca27304b8cb055435a932b85cf567332f62611abbe9f2374a3a6b5498de97",
+    "reference/attempts.parquet": "9fb904d0b37835648a4638ccbdd40b9a6ed269f5f53608b74c0adcb3ae6c91a0",
+    "reference/results.csv": "846465edbeeaeb3be9f7143b0e5ad016618e389e1abb77b5f95e8d999eb5ced8",
     "reference/retained_ccds.parquet": "876db097b64464adeb1d8066dcbad209125808d358b883721bbb13b9c628a7fa",
-    "reference/source_diagnostics.csv": "46aa834c21a30bd28f174ef134d5a55440f76d6d7546d1897fdeab64f3cca59c",
+    "reference/source_diagnostics.csv": "b701ec088d10daa43ad21b218c3201618447312cad683b4b989804d36efa01f3",
     "sources.csv": "fd6847feabdfb71271c3caf04123370a273ae77dfc5d04c246f222b485484ebf"
-  },
-  "baseline_config": {
-    "path": "DR4/configs/v14_baseline.json",
-    "sha256": "177420858238b5068df95d92eabc4e0dda677b176b84f698f0cb9c4f925e0a0a"
-  },
-  "source_groups": {
-    "priority": 20,
-    "random": 20
-  },
-  "selection_seed": 20261218,
-  "catalogue_reference_epoch_tcb_jyear": 2017.5,
-  "retained_ccd_count": 24448,
-  "prepared_data_manifest": "input/dataset_manifest.json",
-  "baseline_code_commit": "f20fe92568879d1052d090b7e9730fefeb9a2370",
-  "baseline_release_tag": "dr4-pilot-v1.1",
-  "code_file_sha256": {
-    "DR4/Minimizer_code/minimize_one_example.py": "442542fa4ff783303c0a05e9a49b0e061e6260407819a8e09651b4eaa1dd5c24",
-    "DR4/Minimizer_code/test_real_minimizer.py": "f26d9641049a58ca1a29f061fd194544cedbf0a51f4b791facfe94e7d6a97f89",
-    "DR4/Minimizer_code/test_residual_initialisation.py": "5a30461869b4e5ac91f3aec1e546099f57e0f6648dd2e54f15e51b94dcf7c15f",
-    "DR4/Minimizer_code/test_v14_constraints.py": "77ad7d91ebc90ed85b4c7940dafed850f94f81c7d1bf0c59c9f0cc7064539c47",
-    "DR4/README.md": "06021501c5c067d8f02f86dd0dd734147eac1f626222f58f42851761b9fd9f86",
-    "DR4/result_schema.py": "b795886495f21efac218351287a79b4dca3201ffd593b00c2a9346ebc2b8cffc",
-    "DR4/run_public_filter.py": "ac6a4f5ab69b2bc883866034f58edc4d58ee76e6be345da57f47716984f8fb3e",
-    "DR4/tests/test_pilot.py": "9654b64c4723957a6dc88a7fe0bf31068d9c84631a6d1620e76b7b19556e6d38"
-  },
-  "fit_wall_seconds": 43.20400418195641,
-  "result_columns": [
-    "sourceId",
-    "drac",
-    "ddec",
-    "pmrac_source",
-    "pmdec_source",
-    "parallax",
-    "u0",
-    "t0",
-    "tE",
-    "piEE",
-    "piEN",
-    "thetaE",
-    "MUWE_0",
-    "MUWE",
-    "L2_error",
-    "iterations",
-    "restarts",
-    "n_transits_used",
-    "n_ccd",
-    "selected_start",
-    "status"
-  ],
-  "selected_start_parameter_order": [
-    "drac",
-    "ddec",
-    "pmrac_source",
-    "pmdec_source",
-    "parallax",
-    "u0",
-    "t0",
-    "tE",
-    "piEE",
-    "piEN",
-    "thetaE"
-  ],
-  "attempt_parameter_order": [
-    "ra_deg",
-    "dec_deg",
-    "u0",
-    "t0_jyear_tcb",
-    "tE_year",
-    "piEN",
-    "piEE",
-    "pmra",
-    "pmdec",
-    "parallax_mas",
-    "thetaE_mas"
-  ],
-  "output_units": {
-    "drac": "mas east of the epoch tangent point",
-    "ddec": "mas north of the epoch tangent point",
-    "parallax": "mas",
-    "pmrac_source": "mas/Julian year",
-    "pmdec_source": "mas/Julian year",
-    "t0": "JD - 2450000 TCB",
-    "tE": "days",
-    "thetaE": "mas",
-    "u0": "dimensionless",
-    "piEN": "dimensionless",
-    "piEE": "dimensionless",
-    "elapsed_seconds": "s"
   }
 }

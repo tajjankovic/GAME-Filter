@@ -1,0 +1,7 @@
+# Preserve byte hashes of the bundled input, output and baseline across checkouts.
+examples/cu7_reference_40/input/** -text
+examples/cu7_reference_40/reference/** -text
+examples/cu7_reference_40/sources.csv -text
+examples/cu7_reference_40/reference/*.csv whitespace=cr-at-eol
+configs/baseline.json -text
+run.sh text eol=lf

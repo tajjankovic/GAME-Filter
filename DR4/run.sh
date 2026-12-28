@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec "${GAME_FILTER_PYTHON:-python3}" "$script_dir/run_public_filter.py" "$@"
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+export PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
+exec "${GAME_FILTER_PYTHON:-python3}" -m cpu_filter "$@"

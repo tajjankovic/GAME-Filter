@@ -1,35 +1,42 @@
-# GAME Filter for Gaia DR4
+# GAME Filter for public Gaia DR4
 
-This pilot fits point-lens microlensing models to public Gaia DR4 along-scan CCD astrometry. The baseline uses the AGIS along-scan usage flag, formal CCD uncertainties, both Gaia parallax factors and the barycentric time correction. Start with the [40-source CU7 reference example](examples/cu7_reference_40/) to run the fitter on prepared data.
+The v2 CPU fitter searches for point-lens microlensing signals in along-scan CCD astrometry. Start with the **[40-source example](examples/cu7_reference_40/)**. It includes the data, so you can test the installation offline after installing dependencies.
 
-## Main files
+[How the fit works](METHOD.md) · [Measured performance and recovery](BENCHMARKS.md) · [Changes from v1.2.2](../CHANGELOG.md)
 
-The paths below are relative to `DR4/`. The [`Minimizer_code/` at the repository root](../Minimizer_code/) contains the original mock-data scripts. For public DR4 fits, use [`DR4/Minimizer_code/`](Minimizer_code/).
+## Install and check
 
-| File | What it does |
-| --- | --- |
-| [`prepare_public_epochs.py`](prepare_public_epochs.py) | Converts a Gaia catalogue and epoch-astrometry FITS files into inputs for the batch runner. |
-| [`run.sh`](run.sh) and [`run_public_filter.py`](run_public_filter.py) | Launch and manage batch validation or fitting. |
-| [`Minimizer_code/minimize_one_example.py`](Minimizer_code/minimize_one_example.py) | Contains `make_observations` and `fit_source` for direct, in-memory fitting. |
-| [`conversion/add_catalogue_residuals.py`](conversion/add_catalogue_residuals.py) | Its `predict_al` function computes the catalogue prediction `w_5p`. The residual is the observed position minus this prediction. |
-| [`result_schema.py`](result_schema.py) | Defines the 21 columns in the fit results table. |
-| [`pilot_config.py`](pilot_config.py) | Loads and validates the run configuration. |
-| [`configs/v14_baseline.json`](configs/v14_baseline.json) | Sets the bounds, starting points, and early stopping used in the CU7 reference fits. |
-| [`configs/v14_all_starts.json`](configs/v14_all_starts.json) | Uses the same fit settings with early stopping disabled. |
-| [`examples/cu7_reference_40/`](examples/cu7_reference_40/) | Provides prepared data, reference results, and instructions to reproduce the 40 fits. |
-| [`tests/`](tests/), [`Minimizer_code/test_*.py`](Minimizer_code/), and [`requirements-real-data.txt`](requirements-real-data.txt) | Provide the test suites and installation dependencies. |
-
-## Setup and tests
-
-Use Linux and Python 3.11. From this directory, create an isolated environment and run both test suites. Keep the repository layout when running the tests so the legacy-model comparison can read the original minimizer at the repository root.
+Run these commands from `DR4/` in a clean environment. The reference build uses CPython 3.11 on Linux x86-64, a C++17 compiler, Make, AVX2 and FMA. Build on the target CPU. Never copy a compiled library between machines.
 
 ```bash
-python3.11 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-real-data.txt
-python -m unittest discover -s Minimizer_code -p 'test_*.py'
-python -m unittest discover -s tests -p 'test_*.py'
+python -m pip install -r requirements.txt
+make
+make test PYTHON=python
+./run.sh examples/cu7_reference_40/input check-40 --mode validate
+./run.sh examples/cu7_reference_40/input fit-40 --diagnostics
+python -m cpu_filter.check_example fit-40
 ```
+
+For the **portable installation**, use `requirements-portable.txt` instead, omit `make` and run `python -m unittest cpu_filter.test_cpu cpu_filter.test_release`. No compiler is required. Optionally run `make portable` to accelerate the model with scalar C++. Use `python -m cpu_filter` in place of `./run.sh` if Bash is unavailable. Use fresh output directories every time.
+
+The default `--backend auto` chooses the native library only when its CPU and SciPy checks pass. The native optimizer calls a private SciPy 1.12.0 interface. For a different SciPy build, missing binary or unsupported CPU, auto uses public SciPy and either the scalar library or NumPy. `--backend native` fails explicitly if unavailable. `--backend portable` forces the public interface. Check `backend` in the run manifest. Floating-point differences can change which local minimum wins. See the [comparison instructions](examples/cu7_reference_40/#compare-results).
+
+## Where to start in the code
+
+| File | Purpose |
+| --- | --- |
+| [run.sh](run.sh), [cpu_filter/runner.py](cpu_filter/runner.py) | Command line, integrity checks, worker pool and output files |
+| [cpu_filter/public.py](cpu_filter/public.py) | Fit one source directly from a table in memory |
+| [configs/baseline.json](configs/baseline.json), [cpu_filter/config.py](cpu_filter/config.py) | Default search, bounds, tolerances and their validation |
+| [cpu_filter/solver.py](cpu_filter/solver.py) | Build trial geometries, rank starts, solve the linear parameters and select the best fit |
+| [native.py](cpu_filter/native.py), [portable.py](cpu_filter/portable.py) | Compiled optimizer interface and public SciPy alternative |
+| [trials.cpp](cpu_filter/trials.cpp), [screen.cpp](cpu_filter/screen.cpp) | Sobol points, start selection and vectorized trial scoring |
+| [profile.cpp](cpu_filter/profile.cpp), [refine.cpp](cpu_filter/refine.cpp) | Model, gradient and compiled L-BFGS-B loop |
+| [prepare_public_epochs.py](prepare_public_epochs.py), [conversion/add_catalogue_residuals.py](conversion/add_catalogue_residuals.py) | Prepare the observations and calculate the catalogue prediction with `predict_al` |
+| [result_schema.py](result_schema.py) | `RESULT_COLUMNS` defines the 21 production fields |
+| [test_cpu.py](cpu_filter/test_cpu.py), [test_release.py](cpu_filter/test_release.py) | Numerical, configuration, file and interface tests |
 
 ## Prepare inputs
 
@@ -49,107 +56,67 @@ Use a fresh output directory and set the byte limit for the input set. The conve
 - The CCD rows are keyed by integer `sourceId`, `transitId` and `ccd_index`. Times are nanoseconds at Gaia since JD 2455197.5 TCB, with the barycentric correction stored separately and added once for the model. Scan angles are degrees, parallax factors are dimensionless, and along-scan measurements, uncertainties, predictions and residuals are in mas.
 - The converter retains CCDs with `used_by_agis_al`, valid times, finite model inputs and positive formal along-scan uncertainties. It computes `w_5p` by propagating the catalogue position with proper motion to the corrected CCD time, projecting along the scan, and adding the catalogue parallax times the along-scan parallax factor. The residual is `wDiff = w - w_5p`.
 
-## Run the pilot
-
-Audit the prepared measurements and catalogue prediction with `--mode validate`, then use `--mode fit` for the fit. Use separate output directories and set the worker, memory and storage limits for the run.
+## Run your own sample
 
 ```bash
-./run.sh PREPARED_DIR VALIDATION_DIR --config configs/v14_baseline.json --mode validate \
-  --workers 1 --worker-memory-mib 4096 --max-output-bytes 33554432
-./run.sh PREPARED_DIR FIT_DIR --config configs/v14_baseline.json --mode fit \
-  --workers 1 --worker-memory-mib 4096 --max-output-bytes 1073741824
+./run.sh PREPARED_DIR VALIDATION_DIR --mode validate --workers 1
+./run.sh PREPARED_DIR FIT_DIR --mode fit --config configs/baseline.json --workers 1
 ```
 
-The baseline uses the CPU and runs one fit from the initial guesses and up to 30 more fits from different starting points. The additional starts vary `u0`, `piEE`, and `piEN` and are shuffled reproducibly using the source ID. Each fit reuses the residual-derived starting guesses for `t0`, `tE`, and `thetaE`, which can change during optimization. All five source astrometric parameters are free, including signed parallax. The search stops early if it has a solution with MUWE below 1.1 and a projected gradient at or below the configured tolerance. It reports the lowest-MUWE solution among the unoptimized starting model and the attempted fits.
+Validation checks input hashes, IDs, retained measurements and catalogue predictions to `1e-8` mas. It writes `sourceId,status,n_ccd`. Fit mode uses the observed `w` directly. The default runs one worker with one numerical thread. Set `--workers` to your allocation. `--chunksize` controls work distribution. `--preload` holds the complete sample in RAM and is intended for small checks. `--max-output-bytes` checks the output budget periodically and before the manifest is written. Set memory and job limits in your scheduler if required.
 
-The baseline uses these lens-parameter bounds:
+The baseline runs two searches of 16,384 trial geometries each. It refines 16 starts per search and retains the lowest χ² across 32 fits. The bounds are `0.005 ≤ |u0| ≤ 50`, `1 ≤ tE ≤ 3000` days, `t0` within the observations plus 1.5 Julian years on each side, each parallax component within ±100 and `thetaE ≥ 0`. See [the method](METHOD.md) for the numerical floor near zero parallax.
 
-| Parameter | Allowed range |
-| --- | --- |
-| `u0` | `0.005 ≤ abs(u0) ≤ 50`. Each fit stays on the sign of its starting value. |
-| `t0` | From 1.5 Julian years before the first corrected CCD time to 1.5 Julian years after the last. |
-| `tE` | 1–3,000 days. |
-| `piEE`, `piEN` | −100 to +100 for each component. |
-| `thetaE` | At least 0 mas, with no upper bound. |
-
-The run manifest records the configuration, input identity, Git commit when available, code file checksums, software versions, and timing. For comparisons, use separate run directories and keep the input data and configuration versions with the results.
-
-## In-memory inputs
-
-Use `make_observations(source_id, parameters, ccds, transit_ids=...)` from
-`Minimizer_code.minimize_one_example`. In `parameters`, supply `ra`, `dec`,
-`pmra`, `pmdec`, `parallax`, `refEpoch`, `ra0`, and `dec0`. Use the catalogue
-reference epoch for `refEpoch` and the epoch data for `ra0` and `dec0`. Pass aligned
-arrays for the retained CCDs using
-`elapsedNanoSecs`, `obs_time_bary_corr`, `theta`, `varpiFactorAl`,
-`varpiFactorAc`, `w` and `wError` in the units above. Pass one exact integer
-transit ID per retained CCD to report the number of transits used. Supply both
-`w_5p` and `wDiff` to reuse a prepared prediction, or omit both to compute
-them using the catalogue predictor. This function uses the CCDs selected by the
-caller. The Parquet reader calls the same function for its prepared measurements.
-Pass the two parallax factors with their published Gaia signs. The fitter handles
-the across-scan sign convention internally.
+## Direct in-memory call
 
 ```python
-from Minimizer_code.minimize_one_example import Settings, fit_source, make_observations
-from pilot_config import load_config
+from cpu_filter.public import fit_source
 
-policy = load_config("configs/v14_baseline.json")
-data = make_observations(source_id, parameters, ccds, transit_ids=transit_ids)
-result, diagnostics, prediction = fit_source(
-    data, Settings.from_config(policy), policy=policy
-)
+row = fit_source(source_id, ref_epoch, table)
 ```
 
-`result` is the 21-field dictionary in the table below. `diagnostics` includes the
-attempts and fit details, and `prediction` is the selected model's along-scan
-prediction for the supplied CCDs, in mas.
+Pass a single source ID as an integer or decimal string, its catalogue epoch in TCB Julian years, and a PyArrow table of retained CCDs. Required columns are `sourceId` and `transitId` (integers), `theta` (degrees), `elapsedNanoSecs` and `obs_time_bary_corr` (ns), `w` and `wError` (mas), `varpiFactorAl` and `varpiFactorAc` (dimensionless), and `used_by_agis_al` (Boolean, all true). Keep the original row order. Pass uncorrected times and the separate correction. Apply the same validity cuts as the converter. The fitter requires at least 12 rows and a full-rank source model.
 
-## Outputs
+This call returns a dictionary with the same fields as the CSV. Use `row, attempts = fit_source(source_id, ref_epoch, table, diagnostics=True)` to inspect each start. The projected catalogue residuals are optional for the direct fit. To audit them separately, use `predict_al` with the catalogue astrometry and epoch tangent point.
 
-The fit-mode `results.csv` and the result returned by `fit_source` cover the same
-21 fields, one row per attempted source.
+## Fit outputs
 
-| Columns | Meaning |
+`results.csv` has one row per input source in index order. Preserve IDs as integers or decimal strings. The column order is fixed.
+
+| Columns in order | Meaning and units |
 | --- | --- |
-| `sourceId` | Exact Gaia DR4 source ID. |
-| `drac`, `ddec` | Fitted unlensed position at the catalogue reference epoch, in mas east and north of the epoch tangent point. |
-| `pmrac_source`, `pmdec_source`, `parallax` | Fitted proper motion in mas per Julian year, including cos(Dec) in the east component, and signed parallax in mas. |
-| `u0`, `t0`, `tE`, `piEE`, `piEN`, `thetaE` | Fitted microlensing parameters. The epoch is TCB JD minus 2450000, the timescale is in days, and the Einstein radius is in mas. The impact parameter and parallax components are dimensionless. |
-| `MUWE_0`, `MUWE`, `L2_error` | MUWE of the unoptimized starting model, MUWE of the selected solution, and the L2 gradient norm for that solution in internal coordinates. For the lens model, MUWE is the square root of the weighted residual sum of squares divided by `n_ccd - 11`. |
-| `iterations`, `restarts` | Iterations of the selected optimizer call and calls after the first fit. Iterations are zero when the unoptimized starting model is selected. |
-| `n_transits_used`, `n_ccd` | Distinct transits and retained CCD measurements. The transit count is blank when transit IDs are unavailable. |
-| `selected_start` | The 11 starting values of the selected fit, in the same order and units as the fitted columns above. A list in memory and a JSON array in CSV. |
-| `status` | Outcome for the source. Unavailable fit values are blank. |
+| `sourceId` | Exact Gaia DR4 ID |
+| `drac`, `ddec` | Fitted unlensed position at the reference epoch, mas east and north of the epoch tangent point |
+| `pmrac_source`, `pmdec_source`, `parallax` | East and north proper motion in mas per Julian year, including cos(Dec) in the east component, and signed source parallax in mas |
+| `u0`, `t0`, `tE`, `piEE`, `piEN`, `thetaE` | Signed impact parameter, JD − 2450000 TCB, days, east and north microlensing parallax, Einstein radius in mas. Impact parameter and parallax components are dimensionless |
+| `MUWE_0`, `MUWE` | First selected start after solving its linear parameters, then winning fit. Both use √(χ² / (n_ccd − 11)) |
+| `L2_error` | Euclidean norm of the MUWE gradient in five transformed coordinates at the winner. Empty if MUWE is zero |
+| `iterations`, `restarts` | Winning L-BFGS-B iteration count and total calls after the first (31 in the baseline) |
+| `n_transits_used`, `n_ccd` | Distinct retained transit IDs and number of fitted CCDs |
+| `selected_start` | JSON array of 11 pre-refinement values for the winning start in the parameter order and units above, from `drac` through `thetaE` |
+| `status` | `converged` or `not_converged` according to the winning L-BFGS-B call. Skipped rows retain `skipped_missing_parameters`, `insufficient_ccd` or `no_usable_ccd` with empty fit fields |
 
-Fit results use the following status values:
+`run_manifest.json` records input, code and configuration hashes, package versions, backend, counts and timings. Treat a directory without a completed manifest as incomplete. Unexpected input, numerical or worker errors stop the run. Validation uses `validated` for accepted rows.
 
-| Status | Meaning |
-| --- | --- |
-| `converged` | The selected solution meets the configured projected-gradient tolerance. |
-| `not_converged` | The selected solution exceeds that tolerance. Fit values are still reported. |
-| `skipped_missing_parameters` | The worker skipped the source because required catalogue astrometry or tangent-point values were missing or non-finite. |
-| `error` | An exception prevented the worker from returning a fit. |
-| `source_timeout` | The worker reached the optional per-source wall-time limit. |
-| `worker_error` | The worker process exited with an error. |
-| `missing_parameters` | Input preparation found missing required astrometry. No fit was run. |
-| `insufficient_ccd` | Input preparation retained 1 to 11 CCD measurements. No fit was run. |
-| `no_usable_ccd` | Input preparation retained zero CCD measurements. No fit was run. |
+Add `--diagnostics` to write `source_diagnostics.csv` (fit seconds, winning zero-based attempt, active bounds and termination summary) and, when fits exist, `attempts.parquet` (one row per refinement). The 21-column CSV stays unchanged. Solver termination and a low MUWE alone do not establish a lensing event.
 
-Run IDs, code and environment information, settings and aggregate timings are recorded
-in the run manifest. With `record_attempts` enabled, `diagnostics/source_diagnostics.csv`
-stores per-source fit runtime, which fitted parameters reached a limit, the
-selected attempt number, and the solver message. `diagnostics/attempts.parquet`
-stores the starting and final fit values, scores and solver diagnostics. Rows
-for starts skipped by early stopping have status `not_run` and no fit values.
-The per-start vectors use the internal parameter order shown in
-`identity.attempt_parameter_order`, with position coefficients in degrees,
-`t0` in TCB Julian years, and `tE` in Julian years. The 40-source baseline keeps these
-diagnostics enabled. For bulk output, a production configuration can use
-`record_attempts: false`.
+## Legacy implementation and independent check
 
-Validation runs write their audit status and message to a separate CSV. The
-single-source CLI can append to a recognized older CSV using its original
-columns and units. Use a fresh output directory for the 21-column schema.
+The repository-root `Minimizer_code/` belongs to the original mocks. Here in `DR4/`, `Minimizer_code/` contains the v1 JAX model. Its runner `run_public_filter.py`, `pilot_config.py`, `configs/v14_baseline.json` and `configs/v14_all_starts.json` remain for reproduction. The latter disables v1 early stopping. Use v2 configurations with the new launcher.
 
-[Gaia DR4 epoch astrometry data model](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_astrometry/ssec_dm_epoch_astrometry.html)
+For an optional independent prediction check, install `requirements-real-data.txt` in a **separate** v1 environment. From `DR4/` run the following against the v2 output.
+
+```bash
+python -m unittest discover -s tests -p 'test_*.py'
+python -m tests.check_v1_model examples/cu7_reference_40/input fit-40/results.csv
+```
+
+The second command recomputes MUWE with the older model at the new parameters. It does not rerun the v1 search. Both commands work in the DR4 review archive.
+
+**Full repository only.** One additional legacy test compares the DR4 model with the paper's original `../Minimizer_code/minimize_one_example.py`. The standalone archive omits that file. From `DR4/` in a full checkout, run the complete legacy model suite with
+
+```bash
+python -m unittest discover -s Minimizer_code -p 'test_*.py'
+```
+
+See the [Gaia acknowledgement](examples/cu7_reference_40/#gaia-acknowledgement).
